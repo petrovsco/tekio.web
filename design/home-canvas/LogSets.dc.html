@@ -1,0 +1,336 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    a { color: #1a1a1a; } a:hover { color: #6b6b6b; }
+    * { box-sizing: border-box; }
+  </style>
+</helmet>
+
+<div style="width: 390px; height: 844px; background: #f2f2f0; color: #1a1a1a; position: relative; overflow: hidden;">
+
+  <!-- Home, dimmed behind the sheet — it is still the surface that raised the question -->
+  <div style="position: absolute; inset: 0; padding: 14px 16px;">
+    <div style="font-size: 15px; font-weight: 700; letter-spacing: 0.14em; color: #c9c9c7;">TEKIŌ</div>
+    <div style="margin-top: 10px; height: 60px; border: 1px solid #e2e2e0; border-radius: 3px; background: #ffffff;"></div>
+    <div style="margin-top: 8px; height: 240px; border: 1px solid #e2e2e0; border-radius: 3px; background: #ffffff; display: flex; align-items: center; justify-content: center;">
+      <span style="font-size: 10px; color: #c9c9c7; letter-spacing: 0.1em;">BODY MAP (T1)</span>
+    </div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(26,26,26,0.40);"></div>
+
+  <!-- ============ THE DRILL-IN — T2 ============ -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: #ffffff; border-top: 2px solid #1a1a1a; border-radius: 8px 8px 0 0; padding: 10px 16px 16px 16px;">
+
+    <div style="width: 34px; height: 3px; background: #d6d6d4; border-radius: 2px; margin: 0 auto 10px auto;"></div>
+
+    <!-- identity + state -->
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <div style="font-size: 23px; font-weight: 700; letter-spacing: -0.02em;">{{ name }}</div>
+      <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #ffffff; background: #1a1a1a; padding: 2px 5px; border-radius: 2px;">T2</span>
+      <span style="flex-grow: 1;"></span>
+      <div style="cursor: pointer; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: flex-end;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6b6b" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </div>
+    </div>
+
+    <!-- the one-line verdict for this muscle: both dimensions at once -->
+    <div style="margin-top: 8px; padding: 9px 11px; border: 1px solid #1a1a1a; border-radius: 3px; background: {{ verdictBg }}; color: {{ verdictFg }};">
+      <div style="display: flex; align-items: center; gap: 7px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="{{ verdictFg }}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ verdictIcon }}"/></svg>
+        <span style="font-size: 15px; font-weight: 700; letter-spacing: -0.01em;">{{ verdict }}</span>
+      </div>
+      <div style="font-size: 11px; line-height: 1.35; margin-top: 4px; opacity: 0.82; text-wrap: pretty;">{{ verdictSub }}</div>
+    </div>
+
+    <!-- the two dimensions, split -->
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px;">
+      <div style="border: 1px solid #e2e2e0; border-radius: 3px; padding: 8px 10px 9px 10px;">
+        <div style="font-size: 8px; font-weight: 700; letter-spacing: 0.12em; color: #8a8a8a;">STIMULUS</div>
+        <div style="display: flex; align-items: baseline; gap: 4px; margin-top: 2px;">
+          <span style="font-size: 25px; font-weight: 700; letter-spacing: -0.03em;">{{ sets }}</span>
+          <span style="font-size: 11px; color: #6b6b6b;">/ 60 sets</span>
+        </div>
+        <div style="height: 5px; background: #e2e2e0; border-radius: 2px; margin-top: 5px;">
+          <div style="height: 5px; background: #1a1a1a; border-radius: 2px; width: {{ setsPct }};"></div>
+        </div>
+        <div style="font-size: 9px; color: #8a8a8a; margin-top: 4px;">42-day cycle · target 60 <strong style="color: #1a1a1a;">PLACEHOLDER</strong></div>
+      </div>
+      <div style="border: 1px solid #e2e2e0; border-radius: 3px; padding: 8px 10px 9px 10px;">
+        <div style="font-size: 8px; font-weight: 700; letter-spacing: 0.12em; color: #8a8a8a;">RECOVERY</div>
+        <div style="display: flex; align-items: baseline; gap: 4px; margin-top: 2px;">
+          <span style="font-size: 25px; font-weight: 700; letter-spacing: -0.03em;">{{ since }}</span>
+          <span style="font-size: 11px; color: #6b6b6b;">{{ sinceUnit }}</span>
+        </div>
+        <div style="height: 5px; background: #e2e2e0; border-radius: 2px; margin-top: 5px;">
+          <div style="height: 5px; background: {{ recTone }}; border-radius: 2px; width: {{ recPct }};"></div>
+        </div>
+        <div style="font-size: 9px; color: #8a8a8a; margin-top: 4px;">recovered after 48 h <strong style="color: #1a1a1a;">PLACEHOLDER</strong></div>
+      </div>
+    </div>
+
+    <!-- recent volume, per week of the cycle -->
+    <div style="margin-top: 10px; border: 1px solid #e2e2e0; border-radius: 3px; padding: 8px 10px 9px 10px;">
+      <div style="display: flex; align-items: baseline; gap: 6px;">
+        <span style="font-size: 8px; font-weight: 700; letter-spacing: 0.12em; color: #8a8a8a;">SETS PER WEEK, THIS CYCLE</span>
+        <span style="flex-grow: 1;"></span>
+        <span style="font-size: 9px; color: #8a8a8a;">target 10/wk <strong style="color: #1a1a1a;">PLACEHOLDER</strong></span>
+      </div>
+      <div style="display: flex; align-items: flex-end; gap: 7px; height: 54px; margin-top: 7px;">
+        <sc-for list="{{ weeks }}" as="w" hint-placeholder-count="6">
+          <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; justify-content: flex-end; height: 54px;">
+            <span style="font-size: 9px; font-weight: 600; color: {{ w.labelTone }};">{{ w.n }}</span>
+            <div style="width: 100%; height: {{ w.h }}; background: {{ w.tone }}; border-radius: 1px; min-height: 2px;"></div>
+            <span style="font-size: 8px; color: #a8a8a8;">{{ w.wk }}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="height: 1px; background: #e2e2e0; margin-top: 2px;"></div>
+    </div>
+
+    <!-- which exercises fed it -->
+    <div style="margin-top: 10px;">
+      <div style="font-size: 8px; font-weight: 700; letter-spacing: 0.12em; color: #8a8a8a; margin-bottom: 5px;">WHAT FED IT</div>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <sc-for list="{{ sources }}" as="s" hint-placeholder-count="3">
+          <div style="display: flex; align-items: baseline; gap: 8px; font-size: 12px;">
+            <span style="font-weight: 600;">{{ s.name }}</span>
+            <span style="flex-grow: 1; border-bottom: 1px dotted #d6d6d4;"></span>
+            <span style="color: #6b6b6b;">{{ s.sets }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- INLINE CAPTURE — the JIT rule made concrete: capture appears on the
+         surface that raised the question. A set can only be logged THROUGH AN
+         EXERCISE: sets classify into adaptations by rep range, so a bare
+         "+3 sets" count would write sets no adaptation read can use. -->
+    <div style="margin-top: 12px; border-top: 1px solid #e2e2e0; padding-top: 10px;">
+
+      <!-- stage 1: the button -->
+      <sc-if value="{{ stageButton }}" hint-placeholder-val="{{ true }}">
+        <div onClick="{{ openLog }}" style="cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; border: 1px solid #1a1a1a; border-radius: 3px; background: #1a1a1a; color: #ffffff;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.02em;">Log sets for {{ name }}</span>
+          <span style="font-size: 8px; font-weight: 700; letter-spacing: 0.08em; border: 1px solid #6b6b6b; padding: 1px 4px; border-radius: 2px;">T2</span>
+        </div>
+      </sc-if>
+
+      <!-- stage 2: which exercise? ranked by what already feeds this muscle -->
+      <sc-if value="{{ stageOpenAny }}" hint-placeholder-val="{{ false }}">
+        <div style="border: 1px solid #1a1a1a; border-radius: 3px; padding: 9px 10px 10px 10px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em;">LOG SETS — WHICH EXERCISE?</span>
+            <span style="flex-grow: 1;"></span>
+            <div onClick="{{ closeLog }}" style="cursor: pointer; min-width: 44px; min-height: 30px; display: flex; align-items: center; justify-content: flex-end;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b6b6b" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </div>
+          </div>
+
+          <sc-if value="{{ hasOptions }}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 7px;">
+              <sc-for list="{{ exOptions }}" as="e" hint-placeholder-count="2">
+                <div onClick="{{ e.pick }}" style="cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 46px; border: 1px solid #1a1a1a; border-radius: 3px; background: {{ e.bg }}; color: {{ e.fg }}; padding: 5px 10px;">
+                  <div style="flex-grow: 1;">
+                    <div style="font-size: 13px; font-weight: 700;">{{ e.name }}</div>
+                    <div style="font-size: 9px; opacity: 0.75;">{{ e.sub }}</div>
+                  </div>
+                  <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.06em;">{{ e.cta }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{ noOptions }}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top: 7px; padding: 9px 10px; border: 1px dashed #c9c9c7; border-radius: 3px; font-size: 11px; color: #6b6b6b; text-wrap: pretty;">Nothing in your log has ever fed this muscle — there is no exercise to repeat. Pick one from the library below; it will be remembered here.</div>
+          </sc-if>
+
+          <div style="display: flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 5px; padding: 0 10px; border: 1px solid #d6d6d4; border-radius: 3px; color: #6b6b6b; cursor: pointer;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6b6b6b" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <span style="font-size: 11px;">Something else — search the exercise list</span>
+            <span style="flex-grow: 1;"></span>
+            <span style="font-size: 8px; font-weight: 700; letter-spacing: 0.08em; border: 1px solid #d6d6d4; padding: 1px 4px; border-radius: 2px;">T3</span>
+          </div>
+
+          <!-- stage 3: the sets grid, prefilled with the last scheme -->
+          <sc-if value="{{ stageGrid }}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top: 8px; border-top: 1px solid #e2e2e0; padding-top: 8px;">
+              <div style="display: flex; align-items: baseline; gap: 6px;">
+                <span style="font-size: 10px; font-weight: 700; letter-spacing: 0.08em;">{{ pickedName }}</span>
+                <span style="font-size: 9px; color: #8a8a8a;">prefilled from last time — tap a number to change it</span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px;">
+                <sc-for list="{{ setRows }}" as="r" hint-placeholder-count="3">
+                  <div style="display: flex; align-items: center; gap: 8px; font-size: 12px;">
+                    <span style="font-size: 9px; color: #8a8a8a; letter-spacing: 0.06em; width: 34px;">SET {{ r.n }}</span>
+                    <span style="font-weight: 700; border: 1px solid #d6d6d4; border-radius: 3px; padding: 3px 8px; min-width: 52px; text-align: center;">{{ r.reps }} reps</span>
+                    <span style="color: #8a8a8a;">×</span>
+                    <span style="font-weight: 700; border: 1px solid #d6d6d4; border-radius: 3px; padding: 3px 8px; min-width: 52px; text-align: center;">{{ r.load }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="display: flex; gap: 6px; margin-top: 8px;">
+                <div onClick="{{ addSet }}" style="cursor: pointer; flex-grow: 1; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; border: 1px solid #1a1a1a; border-radius: 3px; font-size: 12px; font-weight: 700;">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                  Same again
+                </div>
+                <div onClick="{{ save }}" style="cursor: pointer; flex-grow: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #1a1a1a; border-radius: 3px; background: #1a1a1a; color: #ffffff; font-size: 12px; font-weight: 700;">Save {{ rowCount }} sets</div>
+              </div>
+              <div style="font-size: 10px; color: #6b6b6b; margin-top: 6px; text-wrap: pretty;">{{ gridNote }}</div>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="font-size: 9px; line-height: 1.35; color: #8a8a8a; border-left: 2px solid #c9c9c7; padding-left: 7px; margin-top: 11px; text-wrap: pretty;">
+      Everything in this sheet is <strong style="color: #1a1a1a;">T2</strong> — it does not exist until a muscle is tapped. Logging goes <strong style="color: #1a1a1a;">through an exercise</strong> on purpose: sets classify into adaptations by rep range, so a bare set count would write data no read can use.
+    </div>
+  </div>
+
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"muscle":{"editor":"enum","options":["Quadriceps","Biceps","Rectus Abdominis"],"default":"Quadriceps","tsType":"string"},"startStage":{"editor":"enum","options":["button","picker","grid"],"default":"grid","tsType":"string"},"$preview":{"width":390,"height":844}}'>
+var DATA = {
+  'Quadriceps': {
+    sets: 3, days: 30, weeks: [0, 0, 0, 0, 3, 0],
+    sources: [{ name: 'Goblet Squat', sets: '3 sets · 28 Jul' }, { name: '— nothing since', sets: '0' }],
+    verdict: 'Train it.',
+    verdictSub: 'Fully recovered and far under target: 3 sets in 42 days, last stimulus 30 days ago.',
+    tone: 'gap'
+  },
+  'Biceps': {
+    sets: 69, days: 6, weeks: [14, 12, 11, 13, 12, 7],
+    sources: [{ name: 'Chin-up', sets: '24 sets' }, { name: 'Incline Curl', sets: '21 sets' }, { name: 'Hammer Curl', sets: '15 sets' }, { name: 'Row', sets: '9 sets' }],
+    verdict: 'Recovered — but back off.',
+    verdictSub: 'At 115% of the cycle target with 69 sets. Recovered 6 days ago, so it is available; it is just not what is missing.',
+    tone: 'over'
+  },
+  'Rectus Abdominis': {
+    sets: 0, days: null, weeks: [0, 0, 0, 0, 0, 0],
+    sources: [{ name: '— no exercise has ever fed it', sets: '0' }],
+    verdict: 'Never trained.',
+    verdictSub: 'Zero sets in the cycle and no logged history. The biggest single gap on the map.',
+    tone: 'never'
+  }
+};
+
+/* Exercises that already feed each muscle, ranked by recency. Names are real
+   (they appear in "what fed it"); the rep/load schemes are SAMPLE values —
+   per-set history was not part of the step-0 pull. */
+var EXERCISES = {
+  'Quadriceps': [
+    { name: 'Goblet Squat', sub: 'last 28 Jul · 3×8 @ 24 kg', reps: 8, load: '24 kg', rows: 3 }
+  ],
+  'Biceps': [
+    { name: 'Chin-up',      sub: 'last 21 Aug · 3×8 @ BW',    reps: 8,  load: 'BW',    rows: 3 },
+    { name: 'Incline Curl', sub: 'last 21 Aug · 3×10 @ 12 kg', reps: 10, load: '12 kg', rows: 3 },
+    { name: 'Hammer Curl',  sub: 'last 20 Aug · 3×12 @ 10 kg', reps: 12, load: '10 kg', rows: 3 }
+  ],
+  'Rectus Abdominis': []
+};
+
+class Component extends DCLogic {
+  renderVals() {
+    var self = this;
+    var name = this.props.muscle || 'Quadriceps';
+    var d = DATA[name] || DATA['Quadriceps'];
+    var st = this.state || {};
+    var addedSets = st.added || 0;
+
+    var setsNow = d.sets + addedSets;
+    var pct = Math.min(100, Math.round((setsNow / 60) * 100));
+
+    /* recovery bar: full = recovered. PLACEHOLDER window of 48 h. */
+    var recPct = d.days === null ? '100%' : (d.days >= 2 ? '100%' : Math.round((d.days / 2) * 100) + '%');
+    var recTone = '#1a1a1a';
+
+    var maxWk = 14;
+    var weeks = d.weeks.map(function (n, i) {
+      var val = (i === 5) ? n + addedSets : n;
+      return {
+        n: String(val),
+        wk: 'w' + (i + 1),
+        h: Math.max(2, Math.round((val / maxWk) * 44)) + 'px',
+        tone: val === 0 ? '#e2e2e0' : (val < 10 ? '#8f8f8f' : '#1a1a1a'),
+        labelTone: val === 0 ? '#c9c9c7' : '#1a1a1a'
+      };
+    });
+
+    var bg = '#ffffff', fg = '#1a1a1a', icon = 'M5 12l5 5L19 7';
+    if (d.tone === 'gap' || d.tone === 'never') { bg = '#1a1a1a'; fg = '#ffffff'; icon = 'M12 5v14M5 12h14'; }
+    if (d.tone === 'over') { bg = '#ffffff'; fg = '#1a1a1a'; icon = 'M5 12h14'; }
+
+    /* --- the log flow: button -> picker -> grid ------------------------ */
+    var options = EXERCISES[name] || [];
+    var stage = st.stage || this.props.startStage || 'button';
+    if (stage === 'grid' && options.length === 0) { stage = 'picker'; }
+    var exIdx = (st.ex === undefined || st.ex === null) ? 0 : st.ex;
+    var picked = options[exIdx] || options[0] || null;
+
+    var exOptions = options.map(function (e, i) {
+      var isPicked = stage === 'grid' && i === exIdx;
+      return {
+        name: e.name, sub: e.sub,
+        cta: isPicked ? 'PICKED' : 'REPEAT',
+        bg: isPicked ? '#1a1a1a' : '#ffffff',
+        fg: isPicked ? '#ffffff' : '#1a1a1a',
+        pick: function () { self.setState({ stage: 'grid', ex: i, extra: 0, saved: false }); }
+      };
+    });
+
+    var extra = st.extra || 0;
+    var baseRows = picked ? picked.rows : 0;
+    var rowCount = baseRows + extra;
+    var setRows = [];
+    for (var r = 0; r < rowCount; r++) {
+      setRows.push({ n: String(r + 1), reps: String(picked ? picked.reps : 0), load: picked ? picked.load : '' });
+    }
+
+    var gridNote = st.saved
+      ? rowCount + ' sets saved to today’s session — ' + name + ' just re-shaded on the map.'
+      : 'Save writes ' + rowCount + ' sets to today’s session. Reps are what classify them into an adaptation.';
+
+    return {
+      name: name,
+      sets: String(setsNow),
+      setsPct: pct + '%',
+      since: d.days === null ? '—' : String(d.days),
+      sinceUnit: d.days === null ? 'never trained' : 'days ago',
+      recPct: recPct,
+      recTone: recTone,
+      verdict: d.verdict,
+      verdictSub: d.verdictSub,
+      verdictBg: bg,
+      verdictFg: fg,
+      verdictIcon: icon,
+      weeks: weeks,
+      sources: d.sources,
+      stageButton: stage === 'button',
+      stageOpenAny: stage !== 'button',
+      stageGrid: stage === 'grid' && !!picked,
+      hasOptions: options.length > 0,
+      noOptions: options.length === 0,
+      exOptions: exOptions,
+      pickedName: picked ? picked.name : '',
+      setRows: setRows,
+      rowCount: String(rowCount),
+      gridNote: gridNote,
+      addSet: function () { self.setState({ extra: extra + 1, saved: false }); },
+      save: function () { self.setState({ saved: true, added: rowCount }); },
+      openLog: function () { self.setState({ stage: 'picker' }); },
+      closeLog: function () { self.setState({ stage: 'button', ex: null, extra: 0, saved: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

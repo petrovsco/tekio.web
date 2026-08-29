@@ -36,9 +36,9 @@
 
   <!-- ============ SYSTEMIC GATE — T1 ============ -->
   <!-- Variant A: this row is the GATE. Its state changes everything below it. -->
-  <div style="margin: 12px 16px 0 16px; border: 1px solid #1a1a1a; border-radius: 3px; background: #ffffff;">
-    <div style="display: flex; align-items: center; gap: 6px; padding: 7px 10px 5px 10px; border-bottom: 1px solid #e2e2e0;">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.4-7 10-7 10z"/></svg>
+  <div style="margin: 12px 16px 0 16px; border: 1px solid #1a1a1a; border-radius: 3px; background: {{ sysBg }}; color: {{ sysFg }};">
+    <div style="display: flex; align-items: center; gap: 6px; padding: 7px 10px 5px 10px; border-bottom: 1px solid {{ sysDiv }};">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{ sysFg }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.4-7 10-7 10z"/></svg>
       <span style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em;">SYSTEMIC READINESS</span>
       <span style="flex-grow: 1;"></span>
       <span style="font-size: 17px; font-weight: 700; letter-spacing: -0.02em;">{{ readinessNum }}</span>
@@ -46,9 +46,9 @@
     <div style="display: flex; gap: 0; padding: 7px 10px 8px 10px;">
       <sc-for list="{{ gates }}" as="g" hint-placeholder-count="4">
         <div style="flex-grow: 1; padding-right: 8px;">
-          <div style="font-size: 9px; color: #8a8a8a; letter-spacing: 0.05em; margin-bottom: 3px;">{{ g.label }}</div>
+          <div style="font-size: 9px; color: {{ sysMuted }}; letter-spacing: 0.05em; margin-bottom: 3px;">{{ g.label }}</div>
           <div style="font-size: 12px; font-weight: 600;">{{ g.value }}</div>
-          <div style="height: 3px; margin-top: 4px; background: #e2e2e0; border-radius: 2px;">
+          <div style="height: 3px; margin-top: 4px; background: {{ sysTrack }}; border-radius: 2px;">
             <div style="height: 3px; border-radius: 2px; width: {{ g.pct }}; background: {{ g.tone }};"></div>
           </div>
         </div>
@@ -59,24 +59,33 @@
   <!-- ============ GATE BANNER (only when readiness gates) ============ -->
   <sc-if value="{{ gated }}" hint-placeholder-val="{{ false }}">
     <div style="margin: 8px 16px 0 16px; padding: 7px 10px; background: #1a1a1a; color: #ffffff; border-radius: 3px; display: flex; align-items: center; gap: 7px;">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"><path d="M12 8v5"/><path d="M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"><path d="M9 6v12M15 6v12"/></svg>
       <span style="font-size: 11px; line-height: 1.3; text-wrap: pretty;">{{ gateBanner }}</span>
     </div>
   </sc-if>
 
-  <!-- ============ THE LOCAL READ — gated by the block above ============ -->
-  <div style="flex-grow: 1; opacity: {{ localOpacity }}; padding: 0 16px;">
+  <!-- ============ THE LOCAL READ — never dimmed: the gate changes the
+       instruction, not the facts. A gap is still a gap on a bad day. ==== -->
+  <div style="flex-grow: 1; padding: 0 16px;">
 
     <!-- what's missing, in words — T1 -->
     <div style="display: flex; align-items: center; gap: 6px; margin: 13px 0 6px 0;">
-      <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.16em; color: #8a8a8a;">{{ missingHeading }}</span>
+      <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.16em; color: #8a8a8a;">WHAT IS MISSING</span>
       <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #ffffff; background: #1a1a1a; padding: 2px 5px; border-radius: 2px;">T1</span>
+      <sc-if value="{{ gated }}" hint-placeholder-val="{{ false }}">
+        <span style="display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #1a1a1a; border: 1px solid #1a1a1a; padding: 1px 5px; border-radius: 2px;"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg>HELD</span>
+      </sc-if>
     </div>
+    <!-- solid chip = train this today; hollow chip = still a gap, but held.
+         The FACT never changes style with readiness — only the invitation does. -->
     <div style="display: flex; flex-wrap: wrap; gap: 5px;">
       <sc-for list="{{ missing }}" as="m" hint-placeholder-count="4">
-        <div style="font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 2px; background: #1a1a1a; color: #ffffff; text-decoration: {{ missingStrike }};">{{ m.text }}</div>
+        <div style="font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 2px; background: {{ m.bg }}; color: {{ m.fg }}; border: 1px solid #1a1a1a;">{{ m.text }}</div>
       </sc-for>
     </div>
+    <sc-if value="{{ gated }}" hint-placeholder-val="{{ false }}">
+      <div style="font-size: 10px; color: #6b6b6b; margin-top: 5px; text-wrap: pretty;">Held, not gone — these gaps stay open. Today just isn’t the day to close them.</div>
+    </sc-if>
 
     <!-- BODY MAP — spatial read — T1 -->
     <div style="margin-top: 12px; background: #ffffff; border: 1px solid #e2e2e0; border-radius: 3px; padding: 8px 10px 6px 10px;">
@@ -168,8 +177,8 @@
   <!-- ============ TRADEOFF STRIP (design note, not app chrome) ============ -->
   <div style="padding: 0 16px 6px 16px;">
     <div style="font-size: 9px; line-height: 1.35; color: #8a8a8a; border-left: 2px solid #c9c9c7; padding-left: 7px; text-wrap: pretty;">
-      <strong style="color: #1a1a1a;">A — readiness gates the read.</strong> One instruction, never two.
-      <strong style="color: #1a1a1a;">Tradeoff:</strong> on a bad day the gate dims the gap, so the screen tells you to rest but no longer tells you what is missing.
+      <strong style="color: #1a1a1a;">A — readiness gates the instruction.</strong> One verdict, never two. On a bad day nothing is hidden or dimmed — the gaps flip from “train this” (solid) to “held” (hollow), and the readiness card takes the emphasis because it is the cause.
+      <strong style="color: #1a1a1a;">Tradeoff:</strong> the screen decides for you — you have to trust its threshold.
     </div>
   </div>
 
@@ -301,9 +310,18 @@ class Component extends DCLogic {
       { label: 'BLOOD',  value: 'clear',   pct: '100%',   tone: '#1a1a1a' }
     ];
 
-    /* --- the gate: variant A's whole argument -------------------------- */
+    /* --- the gate: variant A's whole argument --------------------------
+       The gate changes the INSTRUCTION, never the facts. Nothing below it
+       is dimmed, hidden or struck through; the readiness card inverts to
+       dark (cause takes the emphasis) and every gap chip flips from solid
+       ("train this") to hollow ("held"). */
     var gated = sc === 'bad-recovery';
-    var localOpacity = gated ? '0.34' : '1';
+    if (gated) {
+      gates = gates.map(function (g) {
+        return { label: g.label, value: g.value, pct: g.pct,
+                 tone: g.tone === '#8f8f8f' ? '#a8a8a8' : '#ffffff' };
+      });
+    }
 
     var verdict, verdictSub, gateBanner = '';
     if (zero) {
@@ -312,7 +330,7 @@ class Component extends DCLogic {
     } else if (gated) {
       verdict = 'Hold. Walk or mobility only.';
       verdictSub = 'Sleep 52 and HRV 61 — a bad night overrides the plan.';
-      gateBanner = 'Readiness is below the push threshold (PLACEHOLDER), so today’s training read is held back.';
+      gateBanner = 'Readiness 31 is below the push threshold (PLACEHOLDER). The gaps below stay open — today just isn’t the day to close them.';
     } else if (sc === 'trained-yesterday') {
       verdict = 'Push — legs and core.';
       verdictSub = 'Arms and back were hit yesterday and are still recovering (PLACEHOLDER: ' + RECOVER_DAYS + ' days).';
@@ -343,10 +361,13 @@ class Component extends DCLogic {
       });
     });
 
-    var missing = zero
+    var chipBg = gated ? '#ffffff' : '#1a1a1a';
+    var chipFg = gated ? '#1a1a1a' : '#ffffff';
+    var missing = (zero
       ? [{ text: 'No muscle data yet' }]
       : [{ text: 'Quads · 3 sets / 30d' }, { text: 'Glutes · 3 sets / 30d' },
-         { text: 'Hamstrings · 3 sets / 30d' }, { text: 'Core · never' }, { text: 'Calves · 6 sets' }];
+         { text: 'Hamstrings · 3 sets / 30d' }, { text: 'Core · never' }, { text: 'Calves · 6 sets' }]
+    ).map(function (m) { return { text: m.text, bg: chipBg, fg: chipFg }; });
 
     /* --- whole-body read: VARIANT A ANSWER = ONE COMBINED READ --------- */
     var wbSegs = [
@@ -394,9 +415,11 @@ class Component extends DCLogic {
       gates: gates,
       gated: gated,
       gateBanner: gateBanner,
-      localOpacity: localOpacity,
-      missingHeading: gated ? 'WHAT IS MISSING (HELD)' : 'WHAT IS MISSING',
-      missingStrike: gated ? 'line-through' : 'none',
+      sysBg: gated ? '#1a1a1a' : '#ffffff',
+      sysFg: gated ? '#ffffff' : '#1a1a1a',
+      sysDiv: gated ? '#4a4a4a' : '#e2e2e0',
+      sysMuted: gated ? '#a8a8a8' : '#8a8a8a',
+      sysTrack: gated ? '#4a4a4a' : '#e2e2e0',
       missing: missing,
       frontShapes: front,
       backShapes: back,
