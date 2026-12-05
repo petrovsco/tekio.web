@@ -147,14 +147,22 @@ interface GapMapProps {
   /** Muscles today's open plan would reach (RFC 0098): outlined, never filled.
    *  The fill stays logged work only. */
   planned?: Set<string>
+  /** Muscles the entry being finished reaches: edged in ink, so a set that
+   *  does not move a muscle's band still shows where it landed. */
+  trained?: Set<string>
+  /** Figures only — no callouts and no legend: the finish dialog's before and
+   *  after pair, small enough to sit side by side. */
+  compact?: boolean
 }
 
 /** The planned outline (RFC 0098): an edge in the planned yellow, not a fill,
  *  because the fill channel is stimulus and nothing planned has happened
  *  (design-system §1). Keep in step with `--color-planned` in index.css. */
 const PLANNED_EDGE = { stroke: '#d4a017', dash: '2 1.2', width: 1.4 } as const
+/** The just-trained edge in the finish dialog: ink, solid — what was done. */
+const TRAINED_EDGE = { stroke: '#1a1a1a', dash: undefined, width: 1.4 } as const
 
-export function GapMap({ states, gaps, zeroData, onPick, unit = 'sets', planned }: GapMapProps) {
+export function GapMap({ states, gaps, zeroData, onPick, unit = 'sets', planned, trained, compact }: GapMapProps) {
   const uid = useId()
   const hatchId = `${uid}h`
 
@@ -172,7 +180,7 @@ export function GapMap({ states, gaps, zeroData, onPick, unit = 'sets', planned 
     return { fill: RAMP[rampStep(eff.fillFraction)], recovering: eff.recovering, pick }
   }
 
-  const callouts = zeroData ? [] : placeCallouts(gaps, unit)
+  const callouts = zeroData || compact ? [] : placeCallouts(gaps, unit)
 
   // Most zones are 3–16 px wide on a phone, and a fingertip lands 6–8 px from
   // where it aims, so a tap on a bare zone missed half the time (RFC 0100). One
@@ -186,7 +194,7 @@ export function GapMap({ states, gaps, zeroData, onPick, unit = 'sets', planned 
   return (
     <div>
       <svg
-        viewBox="0 0 336 224" className="block w-full h-auto" role="img" aria-label="Muscle gap map"
+        viewBox={compact ? '64 0 210 224' : '0 0 336 224'} className="block w-full h-auto" role="img" aria-label="Muscle gap map"
         onClick={onTap} style={onPick && { cursor: 'pointer' }}
       >
         <defs>
@@ -196,8 +204,8 @@ export function GapMap({ states, gaps, zeroData, onPick, unit = 'sets', planned 
         </defs>
         <text x="117" y="8" textAnchor="middle" fontSize="7" letterSpacing="1" fill="#8a8a8a">FRONT</text>
         <text x="215" y="8" textAnchor="middle" fontSize="7" letterSpacing="1" fill="#8a8a8a">BACK</text>
-        <Figure zones={FRONT_ZONES} abs fig="front" resolve={resolve} clipId={`${uid}f`} hatchId={hatchId} planned={planned} />
-        <Figure zones={BACK_ZONES} fig="back" resolve={resolve} clipId={`${uid}b`} hatchId={hatchId} planned={planned} />
+        <Figure zones={FRONT_ZONES} abs fig="front" resolve={resolve} clipId={`${uid}f`} hatchId={hatchId} planned={planned} trained={trained} />
+        <Figure zones={BACK_ZONES} fig="back" resolve={resolve} clipId={`${uid}b`} hatchId={hatchId} planned={planned} trained={trained} />
         {callouts.map(c => {
           const lineX = c.side === 'L' ? 83 : 251
           const textX = c.side === 'L' ? 80 : 254
@@ -220,7 +228,7 @@ export function GapMap({ states, gaps, zeroData, onPick, unit = 'sets', planned 
         })}
       </svg>
       {/* legend: two dimensions in one map */}
-      <div className="flex items-center gap-2.5 mt-1 pt-1 border-t border-hairline">
+      {!compact && <div className="flex items-center gap-2.5 mt-1 pt-1 border-t border-hairline">
         <span className="flex items-center gap-1">
           <svg width="46" height="8" aria-hidden>
             {RAMP.map((c, i) => <rect key={c} x={i * 11.5} y="0" width="11" height="8" fill={c} />)}
@@ -242,13 +250,13 @@ export function GapMap({ states, gaps, zeroData, onPick, unit = 'sets', planned 
             <span className="text-[9px] text-ink-2">planned</span>
           </span>
         )}
-      </div>
+      </div>}
     </div>
   )
 }
 
 function Figure({
-  zones, fig, abs, resolve, clipId, hatchId, planned,
+  zones, fig, abs, resolve, clipId, hatchId, planned, trained,
 }: {
   zones: Zone[]
   fig: 'front' | 'back'
@@ -257,8 +265,13 @@ function Figure({
   clipId: string
   hatchId: string
   planned?: Set<string>
+  trained?: Set<string>
 }) {
   const t = FIG[fig]
+  const edges = [
+    ...(planned ? zones.filter(z => planned.has(z.muscle)).map(zone => ({ zone, edge: PLANNED_EDGE })) : []),
+    ...(trained ? zones.filter(z => trained.has(z.muscle)).map(zone => ({ zone, edge: TRAINED_EDGE })) : []),
+  ]
   return (
     <g transform={`translate(${t.x},${t.y}) scale(${FIG_SCALE})`}>
       <circle cx="60" cy="13.5" r="10" fill="#ffffff" stroke="#c9c9c7" strokeWidth="1" />
@@ -292,9 +305,9 @@ function Figure({
       </g>
       {/* Outside the clip so the edge is not cut in half at the silhouette;
           drawn after every fill so a neighbour never covers it. */}
-      {planned && zones.filter(z => planned.has(z.muscle)).map(zone => (
-        <g key={zone.muscle} fill="none" stroke={PLANNED_EDGE.stroke} strokeWidth={PLANNED_EDGE.width}
-          strokeDasharray={PLANNED_EDGE.dash} strokeLinejoin="round" pointerEvents="none">
+      {edges.map(({ zone, edge }) => (
+        <g key={`${edge.stroke}${zone.muscle}`} fill="none" stroke={edge.stroke} strokeWidth={edge.width}
+          strokeDasharray={edge.dash} strokeLinejoin="round" pointerEvents="none">
           <path d={zone.d} />
           {zone.mirrored && <path d={zone.d} transform={MIRROR} />}
         </g>

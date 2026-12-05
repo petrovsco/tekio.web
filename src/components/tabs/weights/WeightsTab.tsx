@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { XAxis, YAxis, Tooltip, Line } from 'recharts'
 import { useAppStore } from '../../../store/app'
 import {
-  today, toSetStr, toLiftSet, parseSets, setsProblem, liftSetProblem, rowFilled, fmtSet,
+  today, toSetStr, toLiftSet, parseSets, muscleStates, muscleStimulus, muscleWindow, setsProblem, liftSetProblem, rowFilled, fmtSet,
   isTimedSet, type SetStr, normaliseExerciseName, resolveExerciseName,
 } from '@tekio/core'
 import {
@@ -24,6 +24,8 @@ import { ChartFrame } from '../../ui/ChartFrame'
 import type { PlannedExercise, LiftSet } from '../../../types'
 import { CATALOGUE_ALIASES, CATALOGUE_NAMES, catalogueEntryFor, isTimedName, type PatternKey } from '@tekio/core/catalogue'
 import { MovementQuestion } from './MovementQuestion'
+import { FinishMaps } from './FinishMaps'
+import { qualityMix } from '../../../lib/muscleChanges'
 import { PlanCard } from './PlanCard'
 import { PlanSheet } from './PlanSheet'
 import { FromPlanStrip } from '../../ui/PlannedCard'
@@ -65,6 +67,7 @@ export function WeightsTab() {
   const weights = useAppStore(s => s.weights)
   const exerciseMuscles = useAppStore(s => s.exerciseMuscles)
   const exerciseAliases = useAppStore(s => s.exerciseAliases)
+  const muscleGroups = useAppStore(s => s.muscleGroups)
   const addWeightEntry = useAppStore(s => s.addWeightEntry)
   const removeWeightEntry = useAppStore(s => s.removeWeightEntry)
   const editWeightEntry = useAppStore(s => s.editWeightEntry)
@@ -340,6 +343,30 @@ export function WeightsTab() {
   const [askDone, setAskDone] = useState<string | null>(null)
   const doneGroup = groupOf(lift)
   const doneAsked = doneGroup.some(y => y.id === askDone) && doneGroup.every(y => allTicked(y)) && !busy
+  // Home's muscle read without this lift (or superset) and with it as the form
+  // holds it (RFC 0115). The form, not the log, is the "after": the last
+  // tick's write may still be on its way.
+  const finishRead = useMemo(() => {
+    if (!doneAsked) return null
+    const ids = new Set(doneGroup.map(l => l.entryId).filter(Boolean))
+    const rest = weights.filter(w => !ids.has(w.id))
+    const mine = doneGroup.map(l => ({
+      id: l.id, date, exercise: l.ex.trim(), sets: parseSets(l.sets, l.revealed, timedLift(l)),
+    }))
+    const day = today()
+    const all = [...rest, ...mine]
+    const win = muscleWindow(day)
+    const inWindow = all.filter(w => w.date >= win.from && w.date <= win.to)
+    const count = (ws: typeof all) => ws.reduce((n, w) => n + w.sets.length, 0)
+    return {
+      before: muscleStates(rest, exerciseMuscles, muscleGroups, day),
+      after: muscleStates(all, exerciseMuscles, muscleGroups, day),
+      // Which quality the rep bands mostly trained: this entry, and the window.
+      entryMix: qualityMix(muscleStimulus(mine, exerciseMuscles, { from: '0000-01-01', to: '9999-12-31' }).sets, count(mine)),
+      windowMix: qualityMix(muscleStimulus(inWindow, exerciseMuscles, win).sets, count(inWindow)),
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once when the question opens
+  }, [doneAsked, askDone])
 
   // The lift whose × was tapped, waiting on the answer.
   const [askDrop, setAskDrop] = useState<string | null>(null)
@@ -725,6 +752,7 @@ export function WeightsTab() {
             <p className="text-[13px] text-ink leading-snug">
               Every set of {doneGroup.length > 1 ? doneGroup.map(l => l.ex.trim()).join(' and ') : ex.trim()} is ticked.
             </p>
+            {finishRead && <FinishMaps {...finishRead} what={doneGroup.length > 1 ? `This ${groupName(doneGroup.length).toLowerCase()}` : 'This exercise'} />}
           </Modal>
           {askedRows.length > 0 ? (
             <div className="flex flex-col gap-2 px-2.5 py-2.5 bg-hairline rounded-[3px]">
