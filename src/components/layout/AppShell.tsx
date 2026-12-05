@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef, lazy, Suspense, type ReactNode } from 'react'
+import { useState, useRef, lazy, Suspense, type ReactNode } from 'react'
 import { useAppStore } from '../../store/app'
 import { Icon } from '../ui/Icon'
 import { Toast } from '../ui/Toast'
 import { Drawer } from './Drawer'
 import { BottomNav } from './BottomNav'
 import { EnvBanner } from './EnvBanner'
+import { useTyping } from '../../hooks/useTyping'
 import { IS_PRODUCTION } from '../../lib/env'
 import { prefetchChunks, whileReloading } from '../../lib/staleChunk'
 
@@ -35,21 +36,9 @@ interface AppShellProps {
 
 export function AppShell({ tab, setTab, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [inputFocused, setInputFocused] = useState(false)
+  const typing = useTyping()
   const editing = useAppStore(s => s.editModal)
   const prefetched = useRef(false)
-
-  useEffect(() => {
-    const INPUTS = ['INPUT', 'TEXTAREA', 'SELECT']
-    const onIn = (e: FocusEvent) => { if (INPUTS.includes((e.target as HTMLElement)?.tagName)) setInputFocused(true) }
-    const onOut = (e: FocusEvent) => { if (INPUTS.includes((e.target as HTMLElement)?.tagName)) setInputFocused(false) }
-    document.addEventListener('focusin', onIn)
-    document.addEventListener('focusout', onOut)
-    return () => {
-      document.removeEventListener('focusin', onIn)
-      document.removeEventListener('focusout', onOut)
-    }
-  }, [])
 
   // The env banner (roadmap 037) is sticky at top-0 too, so the header parks
   // under it rather than sharing the slot and being covered.
@@ -121,7 +110,7 @@ export function AppShell({ tab, setTab, children }: AppShellProps) {
       </main>
 
 
-      <BottomNav tab={tab} setTab={setTab} onMore={() => setDrawerOpen(true)} hidden={inputFocused} />
+      <BottomNav tab={tab} setTab={setTab} onMore={() => setDrawerOpen(true)} hidden={typing} />
     </div>
   )
 }
