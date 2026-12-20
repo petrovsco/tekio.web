@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { homeRead, adaptationsRead, readinessRead, MUSCLE_QUALITIES, type ReadRows } from '@tekio/core'
-import type { StartRows, StartSettings } from '@tekio/db'
+import type { StartRows, StartSettings } from '@tekio/core'
 import { HomeBody, AdaptationsBody, ReadinessBody } from '../../packages/api/src/readShapes'
 import { StartBody } from '../../packages/api/src/start'
 

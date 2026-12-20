@@ -1,14 +1,14 @@
 import type { PlannedSession } from '../../types'
-import * as db from '@tekio/db'
+import type { SessionPlanPatch } from '@tekio/core'
 import { api, body, done } from '../api'
 
 // ── Planned sessions (planned_sessions, RFC 0104) ────────────────────────────
 // Written through the API (RFC 0094 step 4), so the app plans a session exactly
 // as the agent will; loaded with the rest at start (./start.ts).
-export type { SessionPlanPatch } from '@tekio/db'
-export const saveSessionPlan = async (plan: db.SessionPlanPatch): Promise<PlannedSession> =>
+export type { SessionPlanPatch }
+export const saveSessionPlan = async (plan: SessionPlanPatch): Promise<PlannedSession> =>
   (await body(api.POST('/api/plans/sessions', { body: { ...plan, plannedBy: 'user' } }))) as PlannedSession
-export const updateSessionPlan = (id: string, patch: db.SessionPlanPatch): Promise<void> =>
+export const updateSessionPlan = (id: string, patch: SessionPlanPatch): Promise<void> =>
   done(api.PUT('/api/plans/sessions/{id}', { params: { path: { id } }, body: { ...patch, plannedBy: 'user' } }))
 /** The API reads the plan's kind itself, with the check that it is the caller's. */
 export const markSessionPlanLogged = (id: string, entryId: string): Promise<void> =>

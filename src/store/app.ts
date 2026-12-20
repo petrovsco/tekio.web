@@ -20,7 +20,7 @@ import type {
   PlannedSession,
 } from '../types'
 import { loadStart } from '../lib/db/start'
-import type { AdaptationTargetMap } from '@tekio/db'
+import type { AdaptationTargetMap } from '@tekio/core'
 import {
   saveWeightEntry,
   deleteWeightEntry,

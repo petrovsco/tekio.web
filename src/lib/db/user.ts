@@ -1,4 +1,4 @@
-import type { ProfilePatch } from '@tekio/db'
+import type { ProfilePatch } from '@tekio/core'
 import type { ReadinessMethod, HrMaxSource, WeekStartDay } from '@tekio/core'
 import { api, done } from '../api'
 

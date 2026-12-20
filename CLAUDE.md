@@ -203,6 +203,16 @@ phone apps and the agent. The package is TypeScript source with no build step:
 Vite, Vitest and `tsc -b` read it as they read `src/`. Its tests still run from
 `src/test/`, in the one `npm run test`.
 
+**Published for clients in other repositories** (`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`):
+`@tekio/core` and `@tekio/client` are bundled by
+[scripts/pack-packages.mjs](scripts/pack-packages.mjs) and published to GitHub Packages as
+`@petrovsco/tekio-core` and `@petrovsco/tekio-client`, at this repository's version, by
+[.github/workflows/publish-packages.yml](.github/workflows/publish-packages.yml) on every push
+to `develop` or `master`. A client installs them under an npm alias, so its imports read
+`@tekio/core` as here. The shapes the API answers beside the reads (the opening load, the
+settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`, so a client never needs
+`@tekio/db`.
+
 ### The API (`packages/api/`)
 
 `@tekio/api` ([packages/api/src/app.ts](packages/api/src/app.ts)) is the HTTP API of

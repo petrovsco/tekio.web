@@ -49,3 +49,6 @@ scripts/garmin-sync/dumps/
 
 # The API bundle `npm run build` writes for its Vercel function (scripts/build-api.mjs)
 api/_bundle.mjs
+
+# The packages `node scripts/pack-packages.mjs` builds to publish (RFC 0116)
+.packages/

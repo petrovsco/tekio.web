@@ -1,4 +1,4 @@
-import type { SectionConfig } from '@tekio/db'
+import type { SectionConfig } from '@tekio/core'
 import { api, done } from '../api'
 
 export type { SectionConfig }

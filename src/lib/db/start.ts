@@ -1,4 +1,4 @@
-import type { StartRows, StartSettings } from '@tekio/db'
+import type { StartRows, StartSettings } from '@tekio/core'
 import { api, body } from '../api'
 
 // Every row the app opens with, and its profile and sections, in one call to
