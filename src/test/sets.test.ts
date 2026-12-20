@@ -1,83 +1,9 @@
-import { describe, it, expect, vi } from 'vitest'
-import { saveWeightEntry, updateWeightEntry, type WriteDb } from '@tekio/db'
+import { describe, it, expect } from 'vitest'
 import { setsProblem, liftSetProblem, parseSets, toSetStr, fmtSet } from '@tekio/core'
 import { isSetPR, bestOneRM } from '../lib/utils'
 
-describe('a set that cannot be stored blocks the save', () => {
-  it('names a fractional rep count and its set', () => {
-    expect(setsProblem([{ weight: '50', reps: '10' }, { weight: '7.5', reps: '12.5' }], 2))
-      .toBe('Set 2: Reps must be a whole number.')
-  })
-
-  it('passes whole reps, and ignores rows not yet filled or not revealed', () => {
-    expect(setsProblem([{ weight: '7.5', reps: '12' }, { weight: '', reps: '' }], 2)).toBeNull()
-    expect(setsProblem([{ weight: '7.5', reps: '12' }, { weight: '5', reps: '1.5' }], 1)).toBeNull()
-  })
-
-  it('refuses zero reps and a negative load', () => {
-    expect(liftSetProblem({ weight: 10, reps: 0 })).toMatch(/Reps/)
-    expect(liftSetProblem({ weight: -5, reps: 8 })).toMatch(/Weight/)
-    expect(liftSetProblem({ weight: 0, reps: 8 })).toBeNull()
-  })
-
-  it('stores reps exactly as typed, never rounded', () => {
-    expect(parseSets([{ weight: '7.5', reps: '12' }], 1)).toEqual([{ weight: 7.5, reps: 12 }])
-  })
-})
-
-// The writers in @tekio/db, which the API runs for the app (RFC 0094 step 4),
-// over a fake client.
-const from = vi.fn()
-const db = {
-  client: { from: (t: string) => from(t) } as unknown as WriteDb['client'],
-  userId: 'u', origin: null, catalogue: () => import('@tekio/core/catalogue'),
-} satisfies WriteDb
-
-describe('no entry is written without savable sets', () => {
-  it('refuses before touching the database', async () => {
-    await expect(saveWeightEntry(db, { date: '2026-10-08', exercise: 'Cable Woodchop', sets: [] })).rejects.toThrow(/at least one set/)
-    await expect(saveWeightEntry(db, { date: '2026-10-08', exercise: 'Cable Woodchop', sets: [{ weight: 7.5, reps: 12.5 }] })).rejects.toThrow(/whole number/)
-    await expect(updateWeightEntry(db, 'x', { sets: [{ weight: 7.5, reps: 12.5 }] })).rejects.toThrow(/whole number/)
-    expect(from).not.toHaveBeenCalled()
-  })
-})
-
-describe('ticking the next set writes only that set', () => {
-  const calls: string[] = []
-  const chain = (table: string) => {
-    const q = {
-      insert: (rows: unknown) => { calls.push(`${table}.insert ${JSON.stringify(rows)}`); return Promise.resolve({ error: null }) },
-      delete: () => { calls.push(`${table}.delete`); return q },
-      eq: (c: string, v: unknown) => { calls.push(`eq ${c}=${String(v)}`); return q },
-      gt: (c: string, v: unknown) => { calls.push(`gt ${c}>${String(v)}`); return Promise.resolve({ error: null }) },
-      then: (r: (v: { error: null }) => void) => r({ error: null }),
-    }
-    return q
-  }
-
-  it('appends one row when a set is ticked on', async () => {
-    calls.length = 0
-    from.mockImplementation(chain)
-    await updateWeightEntry(db, 'se1', { sets: [{ weight: 60, reps: 8 }, { weight: 60, reps: 7 }] }, [{ weight: 60, reps: 8 }])
-    expect(calls).toEqual(['session_sets.insert [{"session_exercise_id":"se1","set_number":2,"weight":60,"reps":7}]'])
-  })
-
-  it('removes only the last row when it is ticked off', async () => {
-    calls.length = 0
-    from.mockImplementation(chain)
-    await updateWeightEntry(db, 'se1', { sets: [{ weight: 60, reps: 8 }] }, [{ weight: 60, reps: 8 }, { weight: 60, reps: 7 }])
-    expect(calls).toEqual(['session_sets.delete', 'eq session_exercise_id=se1', 'gt set_number>1'])
-  })
-
-  it('rewrites every set when an earlier one changed', async () => {
-    calls.length = 0
-    from.mockImplementation(chain)
-    await updateWeightEntry(db, 'se1', { sets: [{ weight: 60, reps: 7 }] }, [{ weight: 60, reps: 8 }, { weight: 60, reps: 7 }])
-    expect(calls[0]).toBe('session_sets.delete')
-    expect(calls).toContain('session_sets.insert [{"session_exercise_id":"se1","set_number":1,"weight":60,"reps":7}]')
-  })
-})
-
+// Set validation itself is tested in tekio, beside @tekio/core; this reads
+// how the app's own helpers treat a hold.
 describe('a hold is measured in seconds (RFC 0107)', () => {
   it('stores a timed row as one rep held for its seconds, with an empty load as bodyweight', () => {
     expect(parseSets([{ weight: '', reps: '45' }, { weight: '10', reps: '30' }], 2, true))

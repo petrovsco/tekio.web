@@ -2,18 +2,6 @@
   "files": [],
   "references": [
     {
-      "path": "./packages/core"
-    },
-    {
-      "path": "./packages/db"
-    },
-    {
-      "path": "./packages/api"
-    },
-    {
-      "path": "./packages/client"
-    },
-    {
       "path": "./tsconfig.app.json"
     },
     {

@@ -6,47 +6,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
 
-  "workspaces": {
-    ".": {
-      // `src/main.tsx` is found on its own. `middleware.ts` is not: Vercel loads
-      // it by file-name convention, so without this line knip calls the auth
-      // gate dead code and `@vercel/edge` an unused dependency.
-      // `api/index.ts` likewise: Vercel serves it as the API (RFC 0094).
-      "entry": ["middleware.ts", "api/**/*.{ts,mts}"],
-
-      // The two edge functions under `supabase/functions/` are a separate Deno
-      // project — `jsr:` imports, a different runtime — so they are outside the
-      // project rather than ignored inside it.
-      "project": ["src/**/*.{ts,tsx}", "api/**/*.{ts,mts}"]
-    },
-
-    // The reads (RFC 0094 step 1). Its entry is the package's `exports`, found
-    // on its own. The web app is its only consumer today, so an export the app
-    // does not import is reported like any other, entry or not.
-    "packages/core": {
-      "project": ["src/**/*.ts"],
-      "includeEntryExports": true
-    },
-
-    // The row loaders the reads stand on (RFC 0094 step 2a), read the same way.
-    "packages/db": {
-      "project": ["src/**/*.ts"],
-      "includeEntryExports": true
-    },
-
-    // The API (RFC 0094 step 2c), read the same way.
-    "packages/api": {
-      "project": ["src/**/*.ts"],
-      "includeEntryExports": true
-    },
-
-    // The typed client (RFC 0094). Its schema.ts is generated whole by
-    // `npm run api:client`, so what it exports is the generator's call.
-    "packages/client": {
-      "project": ["src/**/*.ts"],
-      "ignore": ["src/schema.ts"]
-    }
-  },
+  // `src/main.tsx` is found on its own. `middleware.ts` is not: Vercel loads it
+  // by file-name convention, so without this line knip calls the auth gate dead
+  // code and `@vercel/edge` an unused dependency.
+  "entry": ["middleware.ts"],
+  "project": ["src/**/*.{ts,tsx}"],
 
   // "duplicates" reports two exported names resolving to one value. Its only
   // finding here is `DELOAD_WEEK = CYCLE` in constants/app.ts, and that alias is

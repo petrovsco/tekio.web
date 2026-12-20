@@ -2,6 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**This is the web app** (app.tekio.fyi), one client of the Tekiō API. Since
+2026-12-20 the API, the reads (`@tekio/core`), the database layer and the
+migrations live in **`petrovsco/tekio`**, and the Android app in
+`petrovsco/tekio.android` (`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`).
+This repo's history up to 2.2.89 was carried over from tekio.
+
 ## Product doctrine
 
 **Tekiō tells me what's missing.** Before proposing, designing, or building
@@ -65,7 +71,7 @@ only the patch digit moves on its own.)
 **Tags:** minor and major bumps get an annotated tag (`v2.1.0`, `v2.0.0`) pushed
 with the commit. Patch bumps are not tagged.
 
-**Where each branch deploys** (one Vercel project, `bubolazi-projects/tekio`):
+**Where each branch deploys** (Vercel project `tekio`; the API is the separate project `tekio-api`, built from tekio):
 
 | Branch | URL | Vercel target |
 |---|---|---|
@@ -85,45 +91,28 @@ production**, on purpose: the staging build is somebody's daily app while the
 product has one user, so a row tagged `origin = 'staging'` is real training
 data, not a test row, and is never deleted by its tag.
 
-**Two builds, one schema.** Because both builds share the tables, a migration is
-a production change whichever branch asked for it. Expand now (new tables,
-nullable or defaulted columns, wider constraints); contract after the release
-(drops, renames, narrowing — anything the build on `master` still reads). What
-exists only so the two builds can run side by side is queued in the release's
-schema-drops brief, and removing it at step 6 below *is* the release sweep: it
-removes schema, never rows. The full policy is
-[supabase/README.md](supabase/README.md#two-builds-one-schema--the-migration-policy);
-the reasoning is `tekio.rfcs/rfcs/done/0024-staging-shared-database-safety.md`,
-and marking which build wrote a row is
-`tekio.rfcs/rfcs/done/0037-row-origin-tagging.md`.
+**Two builds, one schema.** Both builds share the tables, so the schema moves
+only in tekio, under its migration policy (`supabase/README.md` there): expand
+now, contract after the release. The web app never assumes a column or a route
+the build on `master` would not have.
 
-**Releasing a version.** Seven steps, in this order — 2.0.0 went out this way on
-2026-09-05 and 2.1.0 on 2026-09-30, and the reasoning behind each one is
-roadmap/050-release-procedure.md (`tekio.rfcs/rfcs/done/0050-release-procedure.md`).
-The landing site added two actions on 2026-10-02, the plan's tag in step 2 and
-the site's redeploy in step 4; their reasoning is
-`tekio.rfcs/rfcs/done/0084-public-landing-site.md` §3:
-
-1. **Pre-flight on `develop`** — `npm run build`, `npm run test`, `npm run check:docs`, and `node scripts/check-links.mjs` in `tekio.rfcs`, all green.
-2. **Registry** — in `tekio.rfcs/rfcs/releases.md` set the release to `released <date>`, and retag or untag every brief still marked `**Release:**` for it that is not in `done/`, saying so in its status line. Then tag that commit in `tekio.rfcs` with the annotated tag `vX.Y.Z` and push the tag: the landing site reads this repo and that one at the newest release tag.
-3. **Version** — bump `package.json` to the release version; commit as `release: X.Y.Z — <theme> (vX.Y.Z)`.
-4. **Ship** — push `develop`, then `git push origin develop:master` (fast-forward; `master` has never carried a merge commit), then the annotated tag `vX.Y.Z`. Then redeploy the landing site's production (Vercel project `tekio-site`, team `bubolazi-projects`) so it rebuilds against the two new tags: the Vercel connector's `create_deployment` with the site's current production deployment as `deploymentId` and `target: production`, or `vercel redeploy` on that deployment. Nothing else redeploys it.
-5. **Verify production** — `vercel inspect app.tekio.fyi` gives the deployment id, and `vercel api "/v13/deployments/<id>?teamId=<team>"` (or, with no CLI installed, the Vercel connector's `get_deployment` on `app.tekio.fyi`, team `bubolazi-projects` — one call) must show `meta.githubCommitSha` equal to `master`, the alias `app.tekio.fyi`, and a 401 from the gate; the gate credentials are Vercel Secrets, so opening the site to read the version at the foot of Settings needs whoever holds them.
-6. **Post-release** — take the briefs that waited on the release off `blocked`; run the release sweep — the release's schema-drops queue (2.1.0's was `tekio.rfcs/rfcs/done/0080-release-2-1-0-schema-drops.md`) as one tracked migration — applied with `apply_migration`, the file is named after the version Supabase stamps on it (`list_migrations`), not one chosen beforehand — under the policy in [supabase/README.md](supabase/README.md#two-builds-one-schema--the-migration-policy) — and never delete rows by their `origin` tag, they are real data; move finished briefs to `done/` and repoint their links.
-7. **Open the next release** section in `releases.md`.
+**Releasing a version.** The release procedure lives in tekio's CLAUDE.md and
+covers this repository too: the same version is released from both, `develop`
+fast-forwarded onto `master` here as there, with the annotated tag `vX.Y.Z` in
+each. The API ships first, so the web build on `master` never calls a route its
+API lacks.
 
 ## Commands
 
 ```bash
 npm run dev          # Start Vite dev server
-npm run build        # TypeScript check + Vite build + the API bundle
-npm run typecheck    # Type-check only — `tsc -b`, both project configs, the check build runs
+npm run build        # TypeScript check + Vite build
+npm run typecheck    # Type-check only — `tsc -b`, the check the build runs
 npm run lint         # ESLint (flat config in eslint.config.js)
 npm run knip         # Dead files, exports and dependencies (knip.jsonc)
 npm run perf         # First-paint bundle size vs the committed baseline (needs a build)
 npm run perf:update  # Re-baseline, deliberately
 npm run perf:startup # Time Home's answer in a real browser (signed in once with -- --sign-in)
-npm run api:client   # Regenerate the API's OpenAPI description and the typed client
 npm run test         # Run all tests once (Vitest)
 npm run test:watch   # Vitest in watch mode
 npm run preview      # Preview production build locally
@@ -188,76 +177,27 @@ Two Zustand stores:
 - **`useAppStore`** ([src/store/app.ts](src/store/app.ts)) — holds all domain data (weights, bodyweight, cardio, mobility, sports, donations, sleep, sauna, cold) plus CRUD actions and `bootstrap()` which loads everything in parallel on startup. Also owns the global `editModal` and `toast` state.
 - **`usePrefs`** ([src/store/prefs.ts](src/store/prefs.ts)) — controls which sections appear in the drawer menu / home tab, and their sort order. Loaded as part of `bootstrap()`.
 
-### The reads (`packages/core/`)
+### The reads and the API (`petrovsco/tekio`)
 
-The product's reads live in an npm workspace package, `@tekio/core`
-([packages/core/src/index.ts](packages/core/src/index.ts)): the coverage read
-(`adaptations.ts`), the fused Home and readiness read (`fusedRead.ts`), set
-validation (`sets.ts`), observed HRmax (`hrMax.ts`), the grounded constants they
-stand on (`constants/`), and the domain types they take (`types.ts`, re-exported
-by [src/types/index.ts](src/types/index.ts)). Nothing in it imports React, the
-database or a browser global; its own `tsconfig.json` has no DOM, so the build
-fails if one creeps in. The web app imports it from `@tekio/core`; the API of
-`tekio.rfcs/rfcs/done/0094-one-api-shared-core.md` will serve the same reads to the
-phone apps and the agent. The package is TypeScript source with no build step:
-Vite, Vitest and `tsc -b` read it as they read `src/`. Its tests still run from
-`src/test/`, in the one `npm run test`.
+The product's reads, the shapes the API answers and the grounded constants come
+from **`@tekio/core`**, and the typed API calls from **`@tekio/client`**: both
+published from tekio at tekio's version and pinned here in `package.json`. A
+change to a read, a constant or a route is made in tekio, released there, and
+reaches this app by raising the pinned version. Any number claiming
+physiological meaning lives in core and is grounded there (`/ground`), never
+here.
 
-**Published for clients in other repositories** (`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`):
-`@tekio/core` and `@tekio/client` are bundled by
-[scripts/pack-packages.mjs](scripts/pack-packages.mjs) and published to GitHub Packages as
-`@petrovsco/tekio-core` and `@petrovsco/tekio-client`, at this repository's version, by
-[.github/workflows/publish-packages.yml](.github/workflows/publish-packages.yml) on every push
-to `develop` or `master`. A client installs them under an npm alias, so its imports read
-`@tekio/core` as here. The shapes the API answers beside the reads (the opening load, the
-settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`, so a client never needs
-`@tekio/db`.
-
-### The API (`packages/api/`)
-
-`@tekio/api` ([packages/api/src/app.ts](packages/api/src/app.ts)) is the HTTP API of
-`tekio.rfcs/rfcs/done/0094-one-api-shared-core.md`: Hono with `@hono/zod-openapi`, so
-`/api/openapi.json` is generated from the route definitions. It serves the three reads,
-`GET /api/read/home`, `/api/read/adaptations` and `/api/read/readiness`, each taking
-`date`, the person's own day (a server cannot know it); `GET /api/start`, every row the
-web app opens with in one answer; and the capture routes:
-`POST /api/weights` and `PATCH`/`DELETE /api/weights/{id}`, for each other log
-(`cardio`, `sport`, `sleep`, `sauna`, `cold`, `bodyweight`, `donations`, `mobility`)
-`POST /api/<log>` and `PUT`/`DELETE /api/<log>/{id}`, and the morning's
-`PUT /api/readiness/{date}/morning-hrv` and `/check-in`, all built in
-[packages/api/src/capture.ts](packages/api/src/capture.ts); and the plans,
-`/api/plans/lifts` and `/api/plans/sessions` in the same three shapes, with
-`PATCH /api/plans/lifts` to group or move lifts and `PUT .../{id}/logged` to point a
-plan at the entry it became, and `DELETE /api/plans/missed?before=` to clear plans left unlogged ([packages/api/src/plans.ts](packages/api/src/plans.ts)); and the settings and the calls beside the logs, `PATCH /api/profile`, `PUT /api/sections`, `PATCH /api/sections/{key}`, `GET`/`POST /api/sync/garmin`, `GET /api/sync/runs/{id}` and `POST /api/error-reports`, which alone needs no token ([packages/api/src/settings.ts](packages/api/src/settings.ts)). A write waits for Auth to
-accept the token, an edit or delete first checks the entry is the caller's own, and an
-entry refused for what it holds (`KnownError` from `@tekio/core`) comes back as a 400
-with its reason. A call carries the Supabase
-access token as a bearer token; the rows load through `loadReadRows` from `@tekio/db`
-with a client sending that token, so the database policies decide, while Supabase Auth
-checks the token. It runs as one Vercel function, [api/index.ts](api/index.ts), which
-`vercel.json` sends every `/api/*` address to, and the cookie gate in
-[middleware.ts](middleware.ts) skips `/api/`. Vercel cannot load the workspace packages
-as TypeScript source, so `npm run build` ends by bundling the API with esbuild into
-`api/_bundle.mjs` ([scripts/build-api.mjs](scripts/build-api.mjs)), which the function
-imports; the bundle is build output and is not committed.
-The function runs in Dublin (`"regions": ["dub1"]` in `vercel.json`), beside the
-Supabase project in eu-west-1: every read is several round trips to the database, so
-the function sits next to it rather than next to the default US region.
-
-The reads' answers are described field by field in
-[packages/api/src/readShapes.ts](packages/api/src/readShapes.ts), each schema typed as the
-core type it describes, so the build fails when the two disagree. `@tekio/client`
-([packages/client/src/index.ts](packages/client/src/index.ts)) is the typed client:
-`openapi-fetch` over types generated from the description. `npm run api:client` writes
-`packages/client/openapi.json` and `src/schema.ts`, both committed; a test fails when they
-no longer match the routes, so a route change is committed with the regenerated pair.
+**`/api/*` stays on this origin.** [middleware.ts](middleware.ts) passes every
+`/api/*` request, unchanged and ungated, to the API's own Vercel project:
+`https://api.tekio.fyi` in production, `https://stg-api.tekio.fyi` elsewhere
+(`API_ORIGIN` overrides). So the app needs no CORS and every address in use,
+the assistant connector's included, keeps working. `npm run dev` proxies
+`/api` the same way, to staging's API unless `VITE_API_ORIGIN` says otherwise;
+it writes to the shared database, as staging does.
 
 ### Data layer (`src/lib/db/`)
 
-One file per domain, and none of them talks to the database: since 2.2.62 the app reads and writes only through the API (RFC 0094 step 4). Each file calls `api` from [src/lib/api.ts](src/lib/api.ts), the typed `@tekio/client` sending the session's token, which turns a 400's reason back into a `KnownError`. The opening load ([start.ts](src/lib/db/start.ts)) is one `GET /api/start`, which reads every row in one database call, the function `start_rows` ([supabase/migrations](supabase/migrations/)), because after a few idle minutes each separate request paid the database's cold cost on its own, and writes the profile row and the default sections only on a first sign-in and is read again after a Garmin sync and after a lift's first log writes its muscle links. The loaders, the row ↔ entry mappers and every write live in a second workspace package, `@tekio/db` ([packages/db/src/index.ts](packages/db/src/index.ts)), taking the client and the user id as a `Db` argument, which the API calls with the caller's token. It was timed before the direct road was deleted: from a phone each table's query waited on the round trip to the database, a median about 650 ms in all on 2026-10-23, while from Dublin the same queries answer in tens of milliseconds. `npm run dev` serves `/api` from `packages/api` itself (the `devApi` plugin in [vite.config.ts](vite.config.ts)), so local writes reach the same routes. Key points:
-
-- **Weights** ([packages/db/src/weights.ts](packages/db/src/weights.ts), reached through the API from [src/lib/db/weights.ts](src/lib/db/weights.ts)): The DB is normalized: `training_sessions` → `session_exercises` → `session_sets`. The in-memory `WeightEntry.id` maps to `session_exercise.id`. Exercises are auto-created via `getOrCreateExerciseRow` ([packages/db/src/exercises.ts](packages/db/src/exercises.ts)), the one place a typed name becomes a row. Sessions are auto-created/cleaned up by `getOrCreateSession` / `deleteWeightEntry`. Its writes live in `@tekio/db` so the API logs a lift exactly as the app does; they take a `WriteDb`, which adds the row origin and a lazy loader for the lift catalogue (`@tekio/core/catalogue`, kept off the first paint).
-- **Section config** ([packages/db/src/sections.ts](packages/db/src/sections.ts)): `user_section_config` table. On first load, `GET /api/start` seeds the defaults via upsert with `ignoreDuplicates: true`.
+One file per domain, and none of them talks to the database: the app reads and writes only through the API. Each file calls `api` from [src/lib/api.ts](src/lib/api.ts), the typed `@tekio/client` sending the session's token, which turns a 400's reason back into a `KnownError`. The opening load ([start.ts](src/lib/db/start.ts)) is one `GET /api/start`, every row in one answer, read again after a Garmin sync and after a lift's first log writes its muscle links.
 
 ### No programs, no cycle
 
@@ -330,5 +270,5 @@ a "proposed edit" or a next step; those go to `tekio.rfcs/rfcs/` instead:
 `tekio.rfcs/grounding-inventory.md` (an index of the 75
 numbers), `tekio.rfcs/grounding/` (the verbatim scout blocks a brief
 outgrew), `tekio.rfcs/design-system.md` (the visual
-language), [supabase/README.md](supabase/README.md) and
-[scripts/garmin-sync/README.md](scripts/garmin-sync/README.md) (how things work).
+language), and in tekio its `supabase/README.md` and
+`scripts/garmin-sync/README.md` (how things work).

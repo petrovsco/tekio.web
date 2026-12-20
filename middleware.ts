@@ -1,7 +1,9 @@
 /**
- * Vercel Edge Middleware — Staging protection
+ * Vercel Edge Middleware — staging protection, and the door to the API
  *
  * Env vars (set in Vercel dashboard — no VITE_ prefix, server-side only):
+ *   API_ORIGIN           where /api/* goes; by default api.tekio.fyi in
+ *                        production and stg-api.tekio.fyi elsewhere
  *   BASIC_AUTH_ENABLED   "true" to show login gate
  *   BASIC_AUTH_USER      Username
  *   BASIC_AUTH_PASSWORD  Password
@@ -10,7 +12,7 @@
  * the CDN strips that header before it reaches the browser. This middleware
  * serves a custom HTML login form and uses a session cookie instead.
  */
-import { next } from '@vercel/edge'
+import { next, rewrite } from '@vercel/edge'
 
 const COOKIE = 'tekio_stg'
 
@@ -88,20 +90,25 @@ const loginPage = (error = false) => `<!DOCTYPE html>
 </body>
 </html>`
 
-// Everything but the API (RFC 0094 step 2c): the bearer token is that route's
-// door, checked on every call, and a phone app has no cookie to show here.
-export const config = {
-  matcher: ['/((?!api/).*)'],
-}
+// The API lives in petrovsco/tekio, served by its own Vercel project (RFC
+// 0116). Its addresses stay on this origin: /api/* is passed to it unchanged,
+// so the app needs no CORS and every address in use keeps working. API_ORIGIN
+// overrides the default, which follows this deployment's environment.
+const apiOrigin = () =>
+  process.env.API_ORIGIN ||
+  (process.env.VERCEL_ENV === 'production' ? 'https://api.tekio.fyi' : 'https://stg-api.tekio.fyi')
 
 export default async function middleware(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  // Not gated (RFC 0094 step 2c): the bearer token is the API's door, checked
+  // on every call, and a phone app has no cookie to show here.
+  if (url.pathname.startsWith('/api/')) return rewrite(new URL(url.pathname + url.search, apiOrigin()))
+
   if (process.env.BASIC_AUTH_ENABLED !== 'true') return next()
 
   const authUser = process.env.BASIC_AUTH_USER ?? ''
   const authPass = process.env.BASIC_AUTH_PASSWORD ?? ''
   const token = btoa(`${authUser}:${authPass}`)
-
-  const url = new URL(request.url)
 
   // Already authenticated via session cookie
   const cookies = request.headers.get('cookie') ?? ''
