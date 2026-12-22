@@ -6,7 +6,7 @@ import {
   isTimedSet, type SetStr, normaliseExerciseName, resolveExerciseName,
 } from '@tekio/core'
 import {
-  lastPerformance, bestOneRM, isSetPR, weightsPickerNames, uniqSorted, fmtDate,
+  bestOneRM, isSetPR, weightsPickerNames, uniqSorted, fmtDate,
 } from '../../../lib/utils'
 import { Card, SecTitle } from '../../ui/Card'
 import { Inp, SelEl, FIELD_LABEL } from '../../ui/Input'
@@ -29,10 +29,13 @@ import { qualityMix } from '../../../lib/muscleChanges'
 import { PlanCard } from './PlanCard'
 import { PlanSheet } from './PlanSheet'
 import { FromPlanStrip } from '../../ui/PlannedCard'
+import { fillOptions, type FillOption } from '../../../lib/fillFrom'
 import { groupRuns, groupName } from '../../../lib/supersets'
 import { readDraft, writeDraft, emptyLift, liftTouched, addLift, type DraftLift, type LogDraft } from '../../../lib/logDraft'
 
 const sameSet = (a: LiftSet, b: LiftSet) => a.weight === b.weight && a.reps === b.reps && a.seconds === b.seconds
+
+const planSets = (p: PlannedExercise): SetStr[] => (p.targets.length ? toSetStr(p.targets) : [{ weight: '', reps: '' }])
 
 /** A lift on its way to the log, with what the first write needs from the
  *  form: the day, and the movement named for a lift nothing knows. */
@@ -50,7 +53,8 @@ export function WeightsTab() {
   const setDate = (d: string) => setDraft(x => ({ ...x, date: d }))
   const patchLift = (f: (l: DraftLift) => DraftLift) =>
     setDraft(x => ({ ...x, lifts: x.lifts.map((l, i) => (i === x.active ? f(l) : l)) }))
-  const setEx = (v: string) => patchLift(l => ({ ...l, ex: v }))
+  // A session picked to fill from belongs to the name it was picked for.
+  const setEx = (v: string) => patchLift(l => ({ ...l, ex: v, from: undefined }))
   const setSets = (u: SetStr[] | ((p: SetStr[]) => SetStr[])) =>
     patchLift(l => ({ ...l, sets: typeof u === 'function' ? u(l.sets) : u }))
   const setRevealed = (u: number | ((r: number) => number)) =>
@@ -67,6 +71,7 @@ export function WeightsTab() {
   const weights = useAppStore(s => s.weights)
   const exerciseMuscles = useAppStore(s => s.exerciseMuscles)
   const exerciseAliases = useAppStore(s => s.exerciseAliases)
+  const exerciseAdaptations = useAppStore(s => s.exerciseAdaptations)
   const muscleGroups = useAppStore(s => s.muscleGroups)
   const addWeightEntry = useAppStore(s => s.addWeightEntry)
   const removeWeightEntry = useAppStore(s => s.removeWeightEntry)
@@ -96,9 +101,7 @@ export function WeightsTab() {
   const aliases = useMemo(() => [...exerciseAliases, ...CATALOGUE_ALIASES], [exerciseAliases])
   // The lift being logged is not its own "last": its ticked sets are already in
   // the log (RFC 0106).
-  const getLastPerf = (n: string) => lastPerformance(lift.entryId ? weights.filter(w => w.id !== lift.entryId) : weights, n)
-
-  const lastPerf = getLastPerf(ex)
+  const pastWeights = useMemo(() => (lift.entryId ? weights.filter(w => w.id !== lift.entryId) : weights), [weights, lift.entryId])
 
   // Whether a name is a hold, logged in seconds (RFC 0107): the catalogue's
   // holds are; any other name the app knows is what it was last logged or
@@ -118,6 +121,11 @@ export function WeightsTab() {
   }
   const timedLift = (l: DraftLift): boolean => timedOf(l.ex) ?? l.timed ?? false
   const timed = timedLift(lift)
+
+  // The sessions this lift can be filled from (RFC 0117), the last one first,
+  // and the one the strip under the name quotes.
+  const fills = useMemo(() => fillOptions(pastWeights, ex, timed, exerciseAdaptations), [pastWeights, ex, timed, exerciseAdaptations])
+  const quoted = fills.find(f => f.from === lift.from) ?? fills[0]
 
   // The movement question (RFC 0074) is for a name nothing knows. Its answer
   // belongs to the name it was given for, the way the 1RM ask below does: edit
@@ -161,10 +169,17 @@ export function WeightsTab() {
 
   const handleSelectEx = (n: string) => {
     setEx(n); setSelEx(n)
-    const p = getLastPerf(n)
-    if (p) { setSets(toSetStr(p.sets)); setRevealed(p.sets.length) }
+    const last = fillOptions(pastWeights, n, timedOf(n) ?? false, exerciseAdaptations)[0]
+    if (last) fillWith(last)
     else { setSets([{ weight: '', reps: '' }]); setRevealed(1) }
   }
+
+  /** Fills the form's sets from a past session. */
+  const fillWith = (f: FillOption) =>
+    patchLift(l => ({ ...l, sets: toSetStr(f.entry.sets), revealed: f.entry.sets.length, from: f.from }))
+  /** The plan's own targets again, after a past session was tried. */
+  const fillFromPlan = (p: PlannedExercise) =>
+    patchLift(l => ({ ...l, sets: planSets(p), revealed: p.targets.length || 1, from: undefined }))
 
   const revealNext = () => {
     const n = revealed + 1
@@ -460,6 +475,10 @@ export function WeightsTab() {
       finishing.current = false
     }
   }
+  // Another session can be picked only until the first set is in the log, and
+  // only when there is more than one thing to fill from.
+  const canRefill = !entryOf(lift) && !savedOf(lift).some(Boolean)
+    && (fromPlan ? fills.length > 0 : new Set(fills.map(f => f.entry.id)).size > 1)
   const ticked = savedOf(lift).filter(Boolean).length
   /** Remove: any lift can leave the form from its chip, after a question.
    *  Its ticked sets stay in the log, as Finish with Only ticked keeps them;
@@ -482,7 +501,7 @@ export function WeightsTab() {
   const liftFromPlan = (p: PlannedExercise, inGroup = false): DraftLift => ({
     id: crypto.randomUUID(),
     ex: p.exercise,
-    sets: p.targets.length ? toSetStr(p.targets) : [{ weight: '', reps: '' }],
+    sets: planSets(p),
     revealed: p.targets.length || 1,
     planId: p.id,
     ...(inGroup && p.supersetId ? { supersetId: p.supersetId } : {}),
@@ -644,10 +663,21 @@ export function WeightsTab() {
                 onTimed={t => patchLift(l => ({ ...l, timed: t }))}
               />
             )}
-            {lastPerf && (
+            {canRefill && (
+              <div className="flex flex-col gap-1.5" role="group" aria-label="Fill sets from">
+                <span className={FIELD_LABEL}>Fill sets from</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {fromPlan && <Chip active={!lift.from} aria-pressed={!lift.from} onClick={() => fillFromPlan(fromPlan)}>Plan</Chip>}
+                  {fills.map(f => (
+                    <Chip key={f.from} active={lift.from === f.from} aria-pressed={lift.from === f.from} onClick={() => fillWith(f)}>{f.label}</Chip>
+                  ))}
+                </div>
+              </div>
+            )}
+            {quoted && (
               <div className="px-2.5 py-2 bg-hairline rounded-[3px] text-[11px] text-ink-2">
-                <span className="font-bold text-ink">Last ({fmtDate(lastPerf.date, { midSentence: true })}):</span>{' '}
-                {lastPerf.sets.map(fmtSet).join(' · ')}
+                <span className="font-bold text-ink">{quoted.label} ({fmtDate(quoted.entry.date, { midSentence: true })}):</span>{' '}
+                {quoted.entry.sets.map(fmtSet).join(' · ')}
               </div>
             )}
             <Inp label="Date" type="date" value={date} disabled={anySaved} onChange={e => setDate(e.target.value)} />

@@ -1,4 +1,5 @@
 import type { SetStr } from '@tekio/core'
+import type { FillFrom } from './fillFrom'
 
 // The Weights log form as typed, kept on the device (RFC 0106). Each set is
 // written to the log the moment it is ticked; what is typed but not yet ticked
@@ -23,6 +24,9 @@ export interface DraftLift {
   /** A new name's answer to "reps or time?" (RFC 0107), or a timed plan's.
    *  A name the app knows decides for itself. */
   timed?: boolean
+  /** The past session its sets were filled from (RFC 0117); absent while they
+   *  are the plan's, or were typed. */
+  from?: FillFrom
 }
 
 export interface LogDraft {
