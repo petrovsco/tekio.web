@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { daysBetween, groupBy, today, lastNightDate } from '@tekio/core'
 import {
-  lastPerformance, mergeById, oneRM, bestOneRM, isSetPR, weightsPickerNames, withinTimeFrame,
+  mergeById, oneRM, bestOneRM, isSetPR, weightsPickerNames, withinTimeFrame,
   weekKey, grainForFrame, rollupCardio, hasLonePoint, uniqSorted, fmtSets, fmtAgo,
   formatDurationMins, parseDurationMins, fmtDate, startOfWeek,
 } from '../lib/utils'
@@ -278,35 +278,6 @@ describe('isSetPR', () => {
 function makeEntry(id: string, date: string, exercise: string): WeightEntry {
   return { id, date, exercise, sets: [{ weight: 100, reps: 5 }] }
 }
-
-// ---------------------------------------------------------------------------
-// lastPerformance
-// ---------------------------------------------------------------------------
-
-describe('lastPerformance', () => {
-  const w = (id: string, exercise: string, date: string): WeightEntry =>
-    ({ id, exercise, date, sets: [{ weight: 60, reps: 8 }] })
-
-  const rows = [
-    w('1', 'Bench Press', '2025-01-08'),
-    w('2', 'Bench Press', '2025-02-06'),
-    w('3', 'Bench Press', '2025-01-22'),
-    w('4', 'Squat', '2025-03-01'),
-  ]
-
-  it('returns the most recent session whatever the array order', () => {
-    expect(lastPerformance(rows, 'Bench Press')?.id).toBe('2')
-  })
-
-  it('matches the name case-insensitively and trims it', () => {
-    expect(lastPerformance(rows, '  bench press ')?.id).toBe('2')
-  })
-
-  it('returns undefined for a blank name or an exercise never logged', () => {
-    expect(lastPerformance(rows, '   ')).toBeUndefined()
-    expect(lastPerformance(rows, 'Deadlift')).toBeUndefined()
-  })
-})
 
 // ---------------------------------------------------------------------------
 // mergeById

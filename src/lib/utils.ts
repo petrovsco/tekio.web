@@ -97,22 +97,6 @@ export function withinTimeFrame(date: string, frame: TimeFrame, ref: string = to
   return date >= cutoff.toISOString().slice(0, 10)
 }
 
-/**
- * The most recent session logged for an exercise — what the log form prefills
- * from. Matching is case-insensitive and trims the name, so a half-typed
- * exercise in the log form still finds its history.
- */
-export function lastPerformance(weights: WeightEntry[], exercise: string): WeightEntry | undefined {
-  const name = exercise.trim().toLowerCase()
-  if (!name) return undefined
-  let best: WeightEntry | undefined
-  for (const d of weights) {
-    if (d.exercise.toLowerCase() !== name) continue
-    if (!best || d.date.localeCompare(best.date) > 0) best = d
-  }
-  return best
-}
-
 export function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
   const m = new Map(existing.map((e) => [e.id, e]))
   incoming.forEach((e) => m.set(e.id, e))
