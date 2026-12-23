@@ -78,6 +78,12 @@ with the commit. Patch bumps are not tagged.
 | `master` | https://app.tekio.fyi (the old tekio.shamatoff.com redirects here) | production |
 | `develop` | https://stg-app.tekio.fyi (the old stg-tekio.shamatoff.com redirects here) | preview |
 
+The project's production branch is `master`, so a push to `develop` builds as a
+preview and `stg-app.tekio.fyi` follows it. Auto-assigning the production
+domains is off: a build of `master` does not move `app.tekio.fyi` until it is
+promoted, which a release does by hand. A green build is not proof of either:
+check which deployment the address points at.
+
 `tekio.fyi` is the public landing site, served since 2026-10-06 from its own
 repository `petrovsco/tekio.site` by the Vercel project `tekio-site`, and
 `www.tekio.fyi` redirects to it permanently. DNS lives in the `tekio.fyi`
