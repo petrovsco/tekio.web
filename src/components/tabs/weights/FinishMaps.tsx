@@ -1,6 +1,7 @@
 import { ADAPTATION_MAP, MUSCLE_SET_TARGET, MUSCLE_WINDOW_DAYS, type MuscleState } from '@tekio/core'
 import { fmtSets } from '../../../lib/utils'
-import { GapMap, muscleShort } from '../home/GapMap'
+import { muscleShort } from '@tekio/core'
+import { GapMap } from '../home/GapMap'
 import { muscleChanges, type QualityMix } from '../../../lib/muscleChanges'
 
 /** Before and after, side by side, and the sets each reached muscle gains
@@ -22,7 +23,7 @@ export function FinishMaps({ before, after, entryMix, windowMix, what }: {
         {([['Before', before], ['After', after]] as const).map(([label, states]) => (
           <div key={label}>
             <div className="text-[10px] tracking-[0.08em] uppercase text-ink-2 mb-0.5">{label}</div>
-            <GapMap states={states} gaps={[]} zeroData={false} trained={trained} compact />
+            <GapMap states={states} zeroData={false} trained={trained} compact />
           </div>
         ))}
       </div>
