@@ -7,7 +7,7 @@ import { weekDays, weekRange, moveTargets, openLiftsAhead, type WeekItem, type W
 import { planPreview } from '../../lib/planPreview'
 import { useWeekItems } from '../../hooks/useWeekItems'
 import { BottomSheet } from '../tabs/home/BottomSheet'
-import { muscleShort } from '../tabs/home/GapMap'
+import { muscleShort } from '@tekio/core'
 import { MicroLabel, MICRO_LABEL } from './Badges'
 import { ACT_CHIP } from './Button'
 import { Icon } from './Icon'
