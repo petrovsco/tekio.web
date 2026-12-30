@@ -25,7 +25,7 @@ describe('environment resolution (roadmap 037)', () => {
     expect(APP_ENV).toBe('staging')
   })
 
-  // The env var is set by hand in the Vercel dashboard. If it is ever missing,
+  // The variable is set where the build runs. If it is ever missing,
   // staging still has to identify itself — that is what the fallback is for.
   it('falls back to the hostname: stg. subdomain is staging', async () => {
     const { APP_ENV } = await loadEnv({ hostname: 'stg.tekio.fyi' })

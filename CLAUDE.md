@@ -71,28 +71,32 @@ only the patch digit moves on its own.)
 **Tags:** minor and major bumps get an annotated tag (`v2.1.0`, `v2.0.0`) pushed
 with the commit. Patch bumps are not tagged.
 
-**Where each branch deploys** (Vercel project `tekio`; the API is the separate project `tekio-api`, built from tekio):
+**Where each branch deploys** (Cloudflare Workers, account "Petrovs Co.", since 2026-12-30):
 
-| Branch | URL | Vercel target |
-|---|---|---|
-| `master` | https://app.tekio.fyi (the old tekio.shamatoff.com redirects here) | production |
-| `develop` | https://stg-app.tekio.fyi (the old stg-tekio.shamatoff.com redirects here) | preview |
+| Branch | URL | Worker | Uploaded by |
+|---|---|---|---|
+| `master` | https://app.tekio.fyi | `tekio-web` | hand, at a release |
+| `develop` | https://stg-app.tekio.fyi | `tekio-web-staging` | every push, [staging.yml](.github/workflows/staging.yml) |
 
-The project's production branch is `master`, so a push to `develop` builds as a
-preview and `stg-app.tekio.fyi` follows it. Auto-assigning the production
-domains is off: a build of `master` does not move `app.tekio.fyi` until it is
-promoted, which a release does by hand. A green build is not proof of either:
-check which deployment the address points at.
+[wrangler.jsonc](wrangler.jsonc) describes both. Their addresses are set by hand
+and never stand in that file. A green "Staging" run means the push is live there.
+A release uploads a clean `master` by hand, after the API's:
 
-`tekio.fyi` is the public landing site, served since 2026-10-06 from its own
-repository `petrovsco/tekio.site` by the Vercel project `tekio-site`, and
-`www.tekio.fyi` redirects to it permanently. DNS lives in the `tekio.fyi`
-Cloudflare zone as DNS-only CNAMEs to Vercel.
+```bash
+npm ci --ignore-scripts
+VITE_ENV=production VITE_NOINDEX=true npm run build   # the Supabase values come from .env
+npx wrangler deploy --env production --message "$(git rev-parse HEAD)"
+```
 
-Both sit behind the same cookie gate in [middleware.ts](middleware.ts) —
-`BASIC_AUTH_ENABLED` is one environment variable covering Preview *and*
-Production, so a change to it changes both. Vercel Authentication is off; that
-gate is the only door. Staging talks to the **same Supabase project as
+The way back from a bad upload is `npx wrangler rollback --env staging` (or
+`production`).
+
+`tekio.fyi` is the public landing site, from `petrovsco/tekio.site` (Worker
+`tekio-site`), and `www.tekio.fyi` redirects to it permanently.
+
+Both addresses sit behind the same sign-in gate, [gate.ts](gate.ts), the only
+door. Each Worker has its own `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` as
+secrets, and with either missing nobody gets in. Staging talks to the **same Supabase project as
 production**, on purpose: the staging build is somebody's daily app while the
 product has one user, so a row tagged `origin = 'staging'` is real training
 data, not a test row, and is never deleted by its tag.
@@ -127,7 +131,7 @@ npm run preview      # Preview production build locally
 To run a single test file: `npx vitest run src/test/utils.test.ts`
 
 `lint` is **deliberately not part of `build`** — it takes ~32 s against the
-build's ~13 s, and Vercel runs the build on every push. Run it before a commit
+build's ~13 s, and staging is built on every push. Run it before a commit
 that changes `src/`. It is mechanical checks only (roadmap 023 item 1);
 judgement about whether code is *good* stays with `/simplify` and
 `/code-review`.
@@ -193,10 +197,9 @@ reaches this app by raising the pinned version. Any number claiming
 physiological meaning lives in core and is grounded there (`/ground`), never
 here.
 
-**`/api/*` stays on this origin.** [middleware.ts](middleware.ts) passes every
-`/api/*` request, unchanged and ungated, to the API's own Vercel project:
-`https://api.tekio.fyi` in production, `https://stg-api.tekio.fyi` elsewhere
-(`API_ORIGIN` overrides). So the app needs no CORS and every address in use,
+**`/api/*` stays on this origin.** [worker.ts](worker.ts) hands every `/api/*`
+request, unchanged and ungated, to the API's own Worker of the same environment
+(the `API` binding in [wrangler.jsonc](wrangler.jsonc)). So the app needs no CORS and every address in use,
 the assistant connector's included, keeps working. `npm run dev` proxies
 `/api` the same way, to staging's API unless `VITE_API_ORIGIN` says otherwise;
 it writes to the shared database, as staging does.
@@ -226,7 +229,7 @@ Reusable primitives in [src/components/ui/](src/components/ui/): `Card`, `Button
 
 ### Deployment
 
-Deployed to Vercel. [middleware.ts](middleware.ts) implements optional staging protection (cookie-based auth gate) activated by setting `BASIC_AUTH_ENABLED=true` in Vercel environment variables. Set `VITE_NOINDEX=true` to inject a `noindex` meta tag at build time.
+Two Cloudflare Workers, described under "Where each branch deploys" above. [worker.ts](worker.ts) runs the sign-in gate ([gate.ts](gate.ts)) in front of the files in `dist/` and hands `/api/*` to the API. Set `VITE_NOINDEX=true` to inject a `noindex` meta tag at build time.
 
 ## House rules (from modus)
 

@@ -20,7 +20,7 @@ function inferFromHostname(): AppEnv {
 function resolve(): AppEnv {
   const declared = import.meta.env.VITE_ENV
   if (declared === 'staging' || declared === 'dev' || declared === 'production') return declared
-  // The env var is set by hand in the Vercel dashboard, which nobody re-reads.
+  // The variable is set where the build runs (staging.yml, or by hand).
   // If it is ever missing, staging must still identify itself.
   return inferFromHostname()
 }

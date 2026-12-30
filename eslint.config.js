@@ -16,7 +16,7 @@ export default tseslint.config(
   {
     // Build output, dependencies, and the Deno edge functions — those run on a
     // different runtime with different globals and are linted by Deno, not here.
-    ignores: ['dist', 'node_modules', 'supabase/functions', 'scripts/garmin-sync', 'api/_bundle.mjs', '.wrangler'],
+    ignores: ['dist', 'node_modules', '.wrangler'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -53,7 +53,7 @@ export default tseslint.config(
   },
   {
     // Node scripts and config files: Node globals, not browser ones.
-    files: ['scripts/**/*.mjs', '*.config.{js,ts}', 'middleware.ts', 'gate.ts', 'worker.ts'],
+    files: ['scripts/**/*.mjs', '*.config.{js,ts}', 'gate.ts', 'worker.ts'],
     languageOptions: { globals: globals.node },
   },
   {

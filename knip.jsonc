@@ -6,10 +6,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
 
-  // `src/main.tsx` is found on its own. `middleware.ts` is not: Vercel loads it
-  // by file-name convention, so without this line knip calls the auth gate dead
-  // code and `@vercel/edge` an unused dependency.
-  "entry": ["middleware.ts"],
   "project": ["src/**/*.{ts,tsx}"],
 
   // "duplicates" reports two exported names resolving to one value. Its only

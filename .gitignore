@@ -44,12 +44,6 @@ scripts/garmin-sync/dumps/
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
 
-# Vercel CLI link (local, per-machine)
-.vercel
-
-# The API bundle `npm run build` writes for its Vercel function (scripts/build-api.mjs)
-api/_bundle.mjs
-
 # The packages `node scripts/pack-packages.mjs` builds to publish (RFC 0116)
 .packages/
 
