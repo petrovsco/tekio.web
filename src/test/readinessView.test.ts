@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ReadinessView } from '@tekio/core'
+import type { ReadinessView } from '../types'
 
 const answers: Array<{ resolve: (v: ReadinessView) => void; reject: (e: unknown) => void }> = []
 vi.mock('../lib/db/views', () => ({

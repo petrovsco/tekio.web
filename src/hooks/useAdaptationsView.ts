@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { AdaptationsView } from '@tekio/core'
+import type { AdaptationsView } from '../types'
 import { useAppStore } from '../store/app'
 import { useAdaptationsView, fetchAdaptationsView } from '../store/adaptationsView'
 import { useReadRows } from './useReadRows'

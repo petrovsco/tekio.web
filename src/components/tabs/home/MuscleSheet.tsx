@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { LiftSet } from '../../../types'
+import type { LiftSet, MuscleDimension, MuscleStanding, MuscleView, MuscleWeek, LiftName, PatternKey } from '../../../types'
 import { useAppStore } from '../../../store/app'
-import {
-  type MuscleDimension, type MuscleStanding, type MuscleView, type MuscleWeek,
-  today, isTimedSet, normaliseExerciseName as norm,
-} from '@tekio/core'
+import { today } from '../../../lib/day'
+import { isTimedSet } from '../../../lib/sets'
+import { normaliseExerciseName as norm } from '../../../lib/liftNames'
 import { useSheetView } from '../../../hooks/useSheetView'
 import { useLiftNames, useMuscleLifts } from '../../../hooks/useWeightsView'
 import { loadMuscleView } from '../../../lib/db/views'
@@ -12,7 +11,6 @@ import { BottomSheet, SheetHeader } from './BottomSheet'
 import { ReadFailed } from '../../ui/ReadFailed'
 import { Icon } from '../../ui/Icon'
 import { RAMP } from './GapMap'
-import type { LiftName, PatternKey } from '@tekio/core/catalogue'
 import { MovementQuestion } from '../weights/MovementQuestion'
 
 // The muscle drill-in (T2, roadmap 018 unit 3): what a tap on the map reveals.

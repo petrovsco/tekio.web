@@ -1,45 +1,38 @@
-import { ADAPTATION_MAP, ADAPTATION_PRINCIPLE } from '@tekio/core'
-import type { Adaptation } from '../../../types'
+import type { AdaptationsView, HowToTrain } from '../../../types'
 import { BottomSheet, SheetHeader } from '../home/BottomSheet'
-import { AdaptationRxTable } from '../home/AdaptationRx'
 
 // "How to train it" for one adaptation (roadmap 031 §3a, §7 decision 5): the
 // rx block summoned where the question is raised (P1) instead of parked in a
-// collapsed guide at the bottom of the page. T2 — lazy, opened on intent.
+// collapsed guide at the bottom of the page. T2 — lazy, opened on intent. Its
+// words come with the screen's view, so it opens on them at once.
 
-interface RxSheetProps {
-  quality: Adaptation
+interface RxSheetProps extends Pick<AdaptationsView['howTo'], 'principle' | 'credit'> {
+  how: HowToTrain
   onClose: () => void
 }
 
-export default function RxSheet({ quality, onClose }: RxSheetProps) {
-  const meta = ADAPTATION_MAP[quality]
+export default function RxSheet({ how, principle, credit, onClose }: RxSheetProps) {
   return (
-    <BottomSheet label={`How to train ${meta.label}`} onClose={onClose}>
-      <SheetHeader eyebrow="HOW TO TRAIN IT" title={meta.label} sub={meta.summary} onClose={onClose} />
+    <BottomSheet label={`How to train ${how.title}`} onClose={onClose}>
+      <SheetHeader eyebrow="HOW TO TRAIN IT" title={how.title} sub={how.summary} onClose={onClose} />
 
       <div className="mt-3 border border-line rounded-[3px] px-2.5 py-2">
-        <AdaptationRxTable rx={meta.rx} />
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+          {how.rows.map(({ label, value }) => (
+            <div key={label} className="contents">
+              <dt className="text-[9px] font-bold uppercase tracking-[0.1em] text-ink-3 pt-px">{label}</dt>
+              <dd className="text-xs leading-[1.4] text-ink text-right text-pretty">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs leading-[1.4] text-ink-2 italic mt-2.5 text-pretty">{how.cue}</p>
       </div>
 
-      {/* 039 S4 (inventory D17): heavy strength work also builds power in the
-          not-yet-strong, but the map never credits a strength set to power. */}
-      {quality === 'power' && (
-        <p className="text-xs leading-[1.4] text-ink-2 mt-2.5 text-pretty">
-          If you already squat heavy, an empty power fill is a smaller gap than it looks: heavy strength sets also
-          build power in the not-yet-strong (Cormie 2010). The map still counts velocity work only — that is the part
-          that silently disappears from a lifter's week.
-        </p>
-      )}
+      {how.note && <p className="text-xs leading-[1.4] text-ink-2 mt-2.5 text-pretty">{how.note}</p>}
 
       <div className="mt-3 pt-2.5 border-t border-hairline">
-        <p className="text-[11px] leading-[1.4] text-ink-2 text-pretty">{ADAPTATION_PRINCIPLE}</p>
-        {/* A taxonomy credit only — the blanket attribution was false for four of the
-            protocols (039 S10, ledger D26); named protocols carry their author. */}
-        <p className="text-[10px] leading-[1.4] text-ink-3 mt-2 text-pretty">
-          Seven adaptations after Dr. Andy Galpin (Huberman Lab guest series, 2023). Each prescription is sourced
-          separately; named protocols carry their author.
-        </p>
+        <p className="text-[11px] leading-[1.4] text-ink-2 text-pretty">{principle}</p>
+        <p className="text-[10px] leading-[1.4] text-ink-3 mt-2 text-pretty">{credit}</p>
       </div>
     </BottomSheet>
   )

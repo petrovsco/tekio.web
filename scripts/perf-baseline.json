@@ -1,18 +1,18 @@
 {
   "bundle": {
-    "firstPaintBytes": 322261,
-    "firstPaintGzip": 102128,
+    "firstPaintBytes": 295915,
+    "firstPaintGzip": 91350,
     "files": [
       {
-        "ref": "/assets/index-BG8EyoR0.js",
-        "bytes": 292153
+        "ref": "/assets/index-C3diX99P.js",
+        "bytes": 264076
       },
       {
-        "ref": "/assets/index-DcEOnpKY.css",
-        "bytes": 30108
+        "ref": "/assets/index-Djg_CxB3.css",
+        "bytes": 31839
       }
     ],
-    "measuredAt": "2026-10-23"
+    "measuredAt": "2026-12-30"
   },
   "startup": {
     "domContentLoadedMs": 118,

@@ -3,8 +3,8 @@
 // domain files in ./db/ call it as each domain moves off the direct database
 // queries, so the app writes through the same routes the phone apps and the
 // agent will.
-import { createTekioClient } from '@tekio/client'
-import { KnownError } from '@tekio/core'
+import { createTekioClient } from '../api/client'
+import { KnownError } from './knownError'
 import { accessToken } from './session'
 
 export const api = createTekioClient({

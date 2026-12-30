@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import type { WeekView } from '@tekio/core/catalogue'
+import type { WeekView } from '../types'
 import { loadWeekView } from '../lib/db/views'
 import { useAppStore } from '../store/app'
 import { useKeptView } from './useKeptView'

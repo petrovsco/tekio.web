@@ -1,5 +1,4 @@
-import type { ProfilePatch } from '@tekio/core'
-import type { ReadinessMethod, HrMaxSource, WeekStartDay } from '@tekio/core'
+import type { ProfilePatch, ReadinessMethod, HrMaxSource, WeekStartDay } from '../../types'
 import { api, done } from '../api'
 
 // The profile arrives with the start (./start.ts), which writes the row on a

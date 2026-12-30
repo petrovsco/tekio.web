@@ -1,5 +1,5 @@
 import { useAppStore } from '../../../store/app'
-import { DONATION_SUPPRESSION, today } from '@tekio/core'
+import { today } from '../../../lib/day'
 import { fmtDate } from '../../../lib/utils'
 import { BottomSheet, SheetHeader, Chip, Recent, StepperCapture } from './BottomSheet'
 
@@ -11,6 +11,8 @@ export type FoldKind = 'weight' | 'blood'
 
 interface FoldSheetProps {
   kind: FoldKind
+  /** What logging it does to the reads, in the API's words. */
+  note: string | null
   onClose: () => void
 }
 
@@ -19,12 +21,12 @@ const TITLES: Record<FoldKind, string> = {
   blood: 'LOG BLOOD',
 }
 
-export default function FoldSheet({ kind, onClose }: FoldSheetProps) {
+export default function FoldSheet({ kind, note, onClose }: FoldSheetProps) {
   return (
     <BottomSheet onClose={onClose} label={TITLES[kind]}>
       <SheetHeader eyebrow={TITLES[kind]} onClose={onClose} className="mb-2" />
       {kind === 'weight' && <WeightCapture onClose={onClose} />}
-      {kind === 'blood' && <BloodCapture onClose={onClose} />}
+      {kind === 'blood' && <BloodCapture note={note} onClose={onClose} />}
     </BottomSheet>
   )
 }
@@ -60,7 +62,7 @@ function WeightCapture({ onClose }: { onClose: () => void }) {
   )
 }
 
-function BloodCapture({ onClose }: { onClose: () => void }) {
+function BloodCapture({ note, onClose }: { note: string | null; onClose: () => void }) {
   const donations = useAppStore(s => s.donations)
   const addDonationEntry = useAppStore(s => s.addDonationEntry)
   const openEditModal = useAppStore(s => s.openEditModal)
@@ -80,11 +82,7 @@ function BloodCapture({ onClose }: { onClose: () => void }) {
         label={e => `${fmtDate(e.date)} · ${e.type}`}
         onEdit={e => openEditModal({ type: 'donation', record: e })}
       />
-      <div className="text-[9px] text-ink-3 mt-2 text-pretty">
-        A full donation holds training for {DONATION_SUPPRESSION.acuteHours} h and
-        suppresses aerobic work for ~{DONATION_SUPPRESSION.aerobicTailDays} d
-        — it lands on the readiness gate, not on the map.
-      </div>
+      {note && <div className="text-[9px] text-ink-3 mt-2 text-pretty">{note}</div>}
     </div>
   )
 }

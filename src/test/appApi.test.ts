@@ -2,7 +2,7 @@
 // refusal for what the entry holds becomes the KnownError the toast reads, and
 // anything else throws as a failure worth reporting.
 import { describe, it, expect } from 'vitest'
-import { KnownError } from '@tekio/core'
+import { KnownError } from '../lib/knownError'
 import { body, done } from '../lib/api'
 
 const answer = (status: number, json?: unknown) => {

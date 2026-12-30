@@ -1,4 +1,4 @@
-import type { WholeBodyQuality, SpectrumBand } from '@tekio/core'
+import type { WholeBodyQuality, SpectrumBand } from '../../../types'
 import { RAMP, NO_DATA } from '../home/GapMap'
 import { QUALITY_SHORT, SPECTRUM_QUALITIES } from './labels'
 

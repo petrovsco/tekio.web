@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { useAppStore } from '../../store/app'
+import { useCardioView } from '../../hooks/useCardioView'
+import { today } from '../../lib/day'
 import { Card, SecTitle } from '../ui/Card'
 import { FromPlanStrip } from '../ui/PlannedCard'
 import { Toggle } from '../ui/Fields'
@@ -48,6 +50,7 @@ export function CardioTab() {
   // Saving or unlinking leaves the form as it stands.
   const [formKey, setFormKey] = useState(0)
   const formRef = useRef<HTMLDivElement>(null)
+  const history = useCardioView(today())
 
   // The card lists every cardio and sport plan whatever the lens: a planned
   // game hidden behind a lens is a plan missed. Logging one moves the lens to
@@ -96,7 +99,7 @@ export function CardioTab() {
         )}
         {plan && <FromPlanStrip name={planTitle(plan)} onUnlink={() => setFromPlan(null)} />}
         {mode === 'cardio'
-          ? <CardioLogForm key={formKey} plan={plan} onLogged={onLogged} />
+          ? <CardioLogForm key={formKey} plan={plan} typedHrNote={history.view?.typedHrNote} onLogged={onLogged} />
           : <SportLogForm key={formKey} plan={plan} onLogged={onLogged} />}
       </Card></div>
 
@@ -104,7 +107,7 @@ export function CardioTab() {
           nothing under Cardio, so each lens starts from its own All. */}
       <Progress key={`p-${lens}`} lens={lens} />
 
-      <SessionList lens={lens} />
+      <SessionList lens={lens} history={history} />
     </div>
   )
 }

@@ -33,7 +33,7 @@ export const IS_PRODUCTION = APP_ENV === 'production'
  * The value written to `origin` on rows this build creates — null in
  * production, so a row says which build wrote it. It marks, it never condemns:
  * a staging row is real data and nothing deletes rows by this tag
- * (supabase/README.md, the migration policy). `withOrigin` in @tekio/db
+ * (supabase/README.md, the migration policy). `withOrigin` in tekio.api
  * stamps it on a write; in production it sends the row untouched.
  */
 export const ROW_ORIGIN: AppEnv | null = IS_PRODUCTION ? null : APP_ENV

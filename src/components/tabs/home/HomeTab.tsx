@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { today, lastNightDate, type QualityTile, type WholeBodyQuality } from '@tekio/core'
+import { today, lastNightDate } from '../../../lib/day'
+import type { QualityTile, WholeBodyQuality } from '../../../types'
 import { useHomeViewFor } from '../../../hooks/useHomeView'
 import { useReadinessViewFor } from '../../../hooks/useReadinessView'
 import { GapMap, RAMP } from './GapMap'
@@ -254,7 +255,7 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
 
       <Suspense fallback={null}>
         {sheet && ('fold' in sheet
-          ? <FoldSheet kind={sheet.fold} onClose={() => setSheet(null)} />
+          ? <FoldSheet kind={sheet.fold} note={view.folds.find(t => t.kind === sheet.fold)?.logNote ?? null} onClose={() => setSheet(null)} />
           : 'recovery' in sheet
             ? <RecoverySheet {...readiness} onClose={() => setSheet(null)} onOpenProfile={() => { setSheet(null); setTab('Profile', 'readiness') }} />
             : 'quality' in sheet

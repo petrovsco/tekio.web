@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Chip } from '../../ui/Chip'
 import { FIELD_LABEL } from '../../ui/Input'
-import type { MovementArea, PatternKey } from '@tekio/core/catalogue'
+import type { MovementArea, PatternKey } from '../../../types'
 
 /**
  * RFC 0074: asked only for a name nothing knows — not on file, not an alias,

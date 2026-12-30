@@ -2,8 +2,9 @@
   "name": "tekio-web",
   "private": true,
   "license": "Apache-2.0",
-  "version": "2.2.105",
+  "version": "2.2.106",
   "type": "module",
+  "tekioApi": "fac3e90cf193e092cf9aa85ea4cc94ee63dce2cf",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -14,6 +15,7 @@
     "check:docs": "node scripts/check-docs-links.mjs CLAUDE.md README.md",
     "lint": "eslint .",
     "knip": "knip",
+    "api:types": "node scripts/api-types.mjs",
     "perf": "node scripts/perf-budget.mjs",
     "perf:update": "node scripts/perf-budget.mjs --update",
     "perf:startup": "node scripts/perf-startup.mjs"
@@ -23,8 +25,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@supabase/auth-js": "^2.118.0",
-    "@tekio/client": "npm:@petrovsco/tekio-client@2.2.105",
-    "@tekio/core": "npm:@petrovsco/tekio-core@2.2.105",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "recharts": "^2.15.3",

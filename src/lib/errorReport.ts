@@ -10,7 +10,7 @@
 //
 // The expected is never reported: a validation message the app already shows
 // throws a `KnownError`, and a network that is not there is not a bug.
-import { KnownError } from '@tekio/core'
+import { KnownError } from './knownError'
 import { APP_ENV } from './env'
 import { sendErrorReport } from './db/errorReports'
 
