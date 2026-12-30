@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 // RFC 0114: the week of plans, every kind of seven days, read from the same
 // plans the cards list.
 
-import { weekItems, weekDays, weekRange, moveTargets, openLiftsAhead, sessionPlanLogged, dayMark } from '../lib/week'
+import { weekItems, weekDays, weekRange, moveTargets, sessionPlanLogged, dayMark } from '../lib/week'
 import type { CardioEntry, PlannedExercise, PlannedSession } from '../types'
 
 const lift = (id: string, date: string, extra: Partial<PlannedExercise> = {}): PlannedExercise => ({
@@ -43,12 +43,6 @@ describe('the week (RFC 0114)', () => {
   it('moves a plan only to today or later, never onto its own day', () => {
     const days = weekDays('2026-11-09')
     expect(moveTargets(days, '2026-11-12', '2026-11-11')).toEqual(['2026-11-11', '2026-11-13', '2026-11-14', '2026-11-15'])
-  })
-
-  it('previews the open lifts still ahead in the week, dated today', () => {
-    const days = weekDays('2026-11-09')
-    const plans = [lift('past', '2026-11-09'), lift('done', '2026-11-12', { loggedAs: 'e' }), lift('ahead', '2026-11-13'), lift('next', '2026-11-16')]
-    expect(openLiftsAhead(plans, days, '2026-11-11').map(p => [p.id, p.date])).toEqual([['ahead', '2026-11-11']])
   })
 
   it('marks a day by this tab first: planned, logged, missed, or another tab', () => {

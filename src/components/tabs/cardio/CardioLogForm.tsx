@@ -23,7 +23,7 @@ export function CardioLogForm({ plan, onLogged }: {
   plan?: PlannedSession | null
   onLogged?: (entryId: string) => Promise<void>
 } = {}) {
-  const { hrMax } = useHrMax()
+  const hrMax = useHrMax()
   const [type, setType] = useState<CardioType>(knownType(plan?.name))
   const [date, setDate] = useState(today())
   const [duration, setDuration] = useState(plan?.duration ? formatDurationMins(plan.duration) : '')

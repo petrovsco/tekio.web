@@ -12,7 +12,7 @@ import { useKeptView } from './useKeptView'
 export function useCardioView(date: string) {
   const cardio = useAppStore(s => s.cardio)
   const sports = useAppStore(s => s.sports)
-  const { hrMax } = useHrMax()
+  const hrMax = useHrMax()
   const from = useMemo(() => ({ cardio, sports, hrMax }), [cardio, sports, hrMax])
   return useKeptView<CardioView>(`cardio|${date}`, from, useCallback(() => loadCardioView(date), [date]))
 }
