@@ -109,7 +109,7 @@ export function AdaptationsTab({ setTab, initialMuscle }: AdaptationsTabProps) {
             </button>
           ))}
         </div>
-        <GapMap states={map.muscles} callouts={map.callouts} zeroData={zeroData} onPick={openMuscle} />
+        <GapMap zones={map.zones} callouts={map.callouts} zeroData={zeroData} onPick={openMuscle} />
         <div className="flex items-center gap-1 mt-1 -mb-0.5">
           <Btn variant="ghost" small className="flex items-center gap-1.5 !px-1.5" onClick={() => setSheet({ rx: quality })}>
             <Icon name="info" size={13} /> How to train it

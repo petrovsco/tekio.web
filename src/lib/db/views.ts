@@ -1,8 +1,8 @@
 import type {
-  AdaptationsView, CardioLens, CardioProgressView, CardioView, HomeView, MobilityView, MuscleView, ProfileView, QualityView,
-  ReadinessView, WholeBodyQuality,
+  AdaptationsView, CardioLens, CardioProgressView, CardioView, FinishLift, FinishView, HomeView, LiftSet, MobilityView,
+  MuscleView, OneRepMaxView, ProfileView, QualityView, ReadinessView, WeightsView, WholeBodyQuality,
 } from '@tekio/core'
-import type { WeekView } from '@tekio/core/catalogue'
+import type { LiftsView, LiftView, MuscleLiftsView, WeekView } from '@tekio/core/catalogue'
 import { api, body } from '../api'
 import { settingsWritten } from './user'
 
@@ -61,3 +61,29 @@ export const loadProfileView = (date: string): Promise<ProfileView> =>
 // What a week's planned lifts would leave short, for the week sheet's line.
 export const loadWeekView = (start: string, date: string): Promise<WeekView> =>
   read(() => api.GET('/api/view/week', { params: { query: { date, start } } }))
+
+// Weights: the log in words; every lift a picker offers, with its spellings,
+// and the movement question for a name none of them matches.
+export const loadWeightsView = (date: string): Promise<WeightsView> =>
+  read(() => api.GET('/api/view/weights', { params: { query: { date } } }))
+
+export const loadLiftsView = (date: string): Promise<LiftsView> =>
+  read(() => api.GET('/api/view/lifts', { params: { query: { date } } }))
+
+// One lift: the sessions its sets can be filled from, the sets a new one has
+// to beat, and its progress. `entry` is the one being logged, which is neither
+// its own last session nor its own best.
+export const loadLiftView = (exercise: string, date: string, entry?: string): Promise<LiftView> =>
+  read(() => api.GET('/api/view/lift', { params: { query: { date, exercise, entry } } }))
+
+// What can be logged for one muscle, each lift with what was last done.
+export const loadMuscleLifts = (muscle: string, date: string): Promise<MuscleLiftsView> =>
+  read(() => api.GET('/api/view/muscle/lifts', { params: { query: { date, muscle } } }))
+
+// Two that answer for what the form holds and write nothing: the one-rep max
+// its sets support, and what finishing its lifts does to the body map.
+export const loadOneRepMax = (sets: LiftSet[]): Promise<{ oneRepMax: OneRepMaxView | null }> =>
+  read(() => api.POST('/api/view/one-rep-max', { body: { sets } }))
+
+export const loadFinishView = (date: string, lifts: FinishLift[]): Promise<FinishView> =>
+  read(() => api.POST('/api/view/finish', { body: { date, lifts } }))

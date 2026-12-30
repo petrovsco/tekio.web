@@ -1,5 +1,5 @@
 import { useId, type MouseEvent } from 'react'
-import { BODY_MAP, zoneFills, type MapCallout, type MuscleState } from '@tekio/core'
+import { BODY_MAP, type MapCallout, type ZoneFill } from '@tekio/core'
 import { HALF, MIRROR, ABS_LINES, FRONT_ZONES, BACK_ZONES, type Zone } from './BodyMap'
 
 // The T1 "what is missing" read (design-system §§1, 4): the anatomical figure
@@ -63,7 +63,8 @@ function placeCallouts(callouts: MapCallout[]): PlacedCallout[] {
 }
 
 interface GapMapProps {
-  states: MuscleState[]
+  /** Each zone's step and hatch, as the API says them. */
+  zones: ZoneFill[]
   /** The ranked gaps to point at, worst first (`mapCallouts`); none in the
    *  finish dialog's compact pair. */
   callouts?: MapCallout[]
@@ -88,12 +89,11 @@ const PLANNED_EDGE = { stroke: '#d4a017', dash: '2 1.2', width: 1.4 } as const
 /** The just-trained edge in the finish dialog: ink, solid — what was done. */
 const TRAINED_EDGE = { stroke: '#1a1a1a', dash: undefined, width: 1.4 } as const
 
-export function GapMap({ states, callouts = [], zeroData, onPick, planned, trained, compact }: GapMapProps) {
+export function GapMap({ zones, callouts = [], zeroData, onPick, planned, trained, compact }: GapMapProps) {
   const uid = useId()
   const hatchId = `${uid}h`
 
-  // Each zone's step and hatch, from the same call the phone apps draw from.
-  const fills = new Map(zoneFills(states, zeroData).map(f => [f.muscle, f]))
+  const fills = new Map(zones.map(f => [f.muscle, f]))
   const resolve = (zone: Zone): { fill: string; recovering: boolean; pick: string } => {
     const f = fills.get(zone.muscle)!
     return { fill: f.step === null ? NO_DATA : RAMP[f.step], recovering: f.recovering, pick: f.pick }

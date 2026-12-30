@@ -163,7 +163,7 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
           <span className="text-[9px] font-bold tracking-[0.14em] text-ink-3">WHAT IS MISSING</span>
           <span className="text-[9px] text-ink-4">— ranked on the body · worst first</span>
         </div>
-        <GapMap states={view.map.muscles} callouts={view.map.callouts} zeroData={view.zeroData} onPick={m => setSheet({ muscle: m })} planned={planned} />
+        <GapMap zones={view.map.zones} callouts={view.map.callouts} zeroData={view.zeroData} onPick={m => setSheet({ muscle: m })} planned={planned} />
         {/* The day's plan is a layer (RFC 0098): the fill, the callouts, the
             verdict and the line below stay logged work only. */}
         {view.plan && <p className="text-[11px] leading-[1.35] text-ink-2 mt-1 text-pretty">{view.plan.line}</p>}

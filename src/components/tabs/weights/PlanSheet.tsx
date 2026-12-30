@@ -8,7 +8,9 @@ import { SmartInput } from '../../ui/SmartInput'
 import { SetsGrid } from '../../ui/SetsGrid'
 import { arrayMove } from '@dnd-kit/sortable'
 import { Chip } from '../../ui/Chip'
-import type { ExerciseAlias, PlannedExercise } from '../../../types'
+import { ReadFailed } from '../../ui/ReadFailed'
+import { useLiftNames } from '../../../hooks/useWeightsView'
+import type { PlannedExercise } from '../../../types'
 
 /**
  * Write or rewrite a plan (RFC 0098), in a sheet over Weights so the log form
@@ -16,13 +18,9 @@ import type { ExerciseAlias, PlannedExercise } from '../../../types'
  * until it is logged. The day is today or later — work on a past day either
  * happened, and is logged, or it did not.
  */
-export function PlanSheet({ plan, suggestions, aliases, timedOf, initialDate, onClose }: {
+export function PlanSheet({ plan, initialDate, onClose }: {
   /** The plan to edit; absent writes a new one. */
   plan?: PlannedExercise
-  suggestions: string[]
-  aliases: ExerciseAlias[]
-  /** Whether a name is a hold (RFC 0107); `null` for a name nothing knows. */
-  timedOf: (name: string) => boolean | null
   /** The day a new plan starts on, when it is added from the week (RFC 0114). */
   initialDate?: string
   onClose: () => void
@@ -42,7 +40,8 @@ export function PlanSheet({ plan, suggestions, aliases, timedOf, initialDate, on
   // A known name decides; a new one is asked, as on the log form (RFC 0107).
   // A plan being edited keeps what it was written as.
   const [ownTimed, setOwnTimed] = useState(!!plan?.targets.some(isTimedSet))
-  const known = plan && plan.exercise === ex.trim() ? ownTimed : timedOf(ex)
+  const { names, failed, retry } = useLiftNames(today())
+  const known = plan && plan.exercise === ex.trim() ? ownTimed : names?.find(ex)?.timed ?? null
   const timed = known ?? ownTimed
 
   // Superset with (RFC 0106): another open lift of the same day, or one this
@@ -56,7 +55,8 @@ export function PlanSheet({ plan, suggestions, aliases, timedOf, initialDate, on
   const [partner, setPartner] = useState(initialPartner)
   const partnerOk = partner === '' || partners.some(p => p.id === partner)
 
-  const valid = partnerOk && ex.trim() !== '' && date >= today() && !setsProblem(sets, revealed, timed)
+  // Until the list is here, a name it might know is not saved as reps.
+  const valid = partnerOk && (!!names || known !== null) && ex.trim() !== '' && date >= today() && !setsProblem(sets, revealed, timed)
 
   const save = async () => {
     if (!valid) return
@@ -99,12 +99,13 @@ export function PlanSheet({ plan, suggestions, aliases, timedOf, initialDate, on
             value={ex}
             onChange={setEx}
             onPick={setEx}
-            suggestions={suggestions}
-            aliases={aliases}
+            suggestions={names?.suggestions ?? []}
+            aliases={names?.aliases}
             placeholder="e.g. Bench Press"
           />
         </div>
-        {known === null && ex.trim() !== '' && (
+        {failed && <ReadFailed what="The exercise list" onRetry={retry} />}
+        {names && known === null && ex.trim() !== '' && (
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-ink-2">Is it counted in reps or held for time?</span>
             <div className="flex gap-1">
