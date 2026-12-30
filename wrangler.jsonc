@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The company's account "Petrovs Co.", whichever others this computer is signed in to.
+  "account_id": "4b2512b319fcdf5a5585b2eb1b4297e7",
+  // No Worker has this name: an upload without --env reaches nobody.
+  "name": "tekio-web-local",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  // Reached only at its own address, never at workers.dev.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Cloudflare's log would keep every visitor's address for days.
+  // Live: npx wrangler tail --env staging
+  "observability": { "enabled": false },
+  // Everything goes through worker.ts, for the gate.
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
+  // The addresses are set by hand and never here: an upload would take them,
+  // and their DNS records, without asking. Each Worker has two secrets,
+  // BASIC_AUTH_USER and BASIC_AUTH_PASSWORD.
+  "env": {
+    // stg-app.tekio.fyi
+    "staging": {
+      "name": "tekio-web-staging",
+      "services": [{ "binding": "API", "service": "tekio-api-staging" }]
+    },
+    // app.tekio.fyi
+    "production": {
+      "name": "tekio-web",
+      "services": [{ "binding": "API", "service": "tekio-api" }]
+    }
+  }
+}

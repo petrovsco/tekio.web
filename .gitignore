@@ -52,3 +52,7 @@ api/_bundle.mjs
 
 # The packages `node scripts/pack-packages.mjs` builds to publish (RFC 0116)
 .packages/
+
+# Cloudflare's wrangler: its local state, and the made-up secrets of `wrangler dev`
+.wrangler/
+.dev.vars*
