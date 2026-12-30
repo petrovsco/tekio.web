@@ -1,6 +1,6 @@
 // A tab left open across a deploy still holds the old index, so the next
 // destination change asks for a lazy chunk whose hash the new deploy no longer
-// has. Vercel's catch-all rewrite answers with index.html, the browser refuses
+// has. The site answers for it with index.html, the browser refuses
 // it as a module, and React.lazy throws. An expired gate cookie fails the same
 // way, with the login page in place of the chunk. Either way a fresh load is
 // the fix, so do it for the reader — once: if the reload lands on the same

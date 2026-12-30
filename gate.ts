@@ -1,9 +1,7 @@
 /**
  * The app's sign-in gate: the TEKIŌ sign-in page, then a cookie for a day.
  * The only door of stg-app.tekio.fyi and app.tekio.fyi until the public release.
- *
- * It knows no platform. worker.ts runs it at Cloudflare, and middleware.ts at
- * Vercel until the app has left it.
+ * worker.ts runs it.
  */
 export interface Credentials {
   /** With either missing, nobody gets in. */
