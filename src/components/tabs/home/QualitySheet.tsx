@@ -3,7 +3,8 @@ import { today } from '@tekio/core'
 import { useAppStore } from '../../../store/app'
 import { useSheetView } from '../../../hooks/useSheetView'
 import { loadQualityView } from '../../../lib/db/views'
-import { BottomSheet, SheetHeader, SheetFailed } from './BottomSheet'
+import { BottomSheet, SheetHeader } from './BottomSheet'
+import { ReadFailed } from '../../ui/ReadFailed'
 import { QUALITY_SHORT } from '../adaptations/labels'
 
 // The whole-body quality drill-in (T2): what a tap on a VO₂MAX / ANAEROBIC /
@@ -27,7 +28,7 @@ export default function QualitySheet({ quality, onClose }: QualitySheetProps) {
         onClose={onClose}
         className="mb-2"
       />
-      {failed && <SheetFailed what="These sessions" onRetry={retry} />}
+      {failed && <ReadFailed what="These sessions" onRetry={retry} className="mt-1 mb-3" />}
 
       {view && view.rows.length > 0 && (
         <div className="border-t border-line">

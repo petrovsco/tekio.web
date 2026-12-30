@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { HomeView } from '@tekio/core'
+import { act, renderHook } from '@testing-library/react'
+import type { HomeView, PlannedExercise } from '@tekio/core'
 
 const answers: Array<{ resolve: (v: HomeView) => void; reject: (e: unknown) => void }> = []
 vi.mock('../lib/db/views', () => ({
@@ -8,6 +9,8 @@ vi.mock('../lib/db/views', () => ({
 vi.mock('../lib/errorReport', () => ({ reportError: () => null }))
 
 const { useHomeView, fetchHomeView } = await import('../store/homeView')
+const { useHomeViewFor } = await import('../hooks/useHomeView')
+const { useAppStore } = await import('../store/app')
 
 const view = (verdict: string) => ({ verdict: { text: verdict, sub: '' } }) as HomeView
 
@@ -37,5 +40,21 @@ describe('Home as the API prints it (RFC 0118)', () => {
     await bad
     expect(useHomeView.getState().view?.verdict.text).toBe('shown')
     expect(useHomeView.getState().failed).toBe(true)
+  })
+  it('asks again when the day\'s plan changes, and not for another day\'s', async () => {
+    const plan = (id: string, date: string, extra: Partial<PlannedExercise> = {}): PlannedExercise =>
+      ({ id, date, exercise: 'Back Squat', targets: [], plannedBy: 'user', ...extra })
+    const set = (plans: PlannedExercise[]) => act(() => useAppStore.setState({ plans }))
+    useAppStore.setState({ loading: false, plans: [] })
+    const { unmount } = renderHook(() => useHomeViewFor('2026-12-30', '2026-12-29'))
+    await act(async () => answers[0].resolve(view('first')))
+    set([plan('a', '2026-12-31')])
+    expect(answers).toHaveLength(1)
+    set([plan('a', '2026-12-31'), plan('b', '2026-12-30')])
+    expect(answers).toHaveLength(2)
+    await act(async () => answers[1].resolve(view('with the plan')))
+    set([plan('b', '2026-12-30', { loggedAs: 'w1' })])
+    expect(answers).toHaveLength(3)
+    unmount()
   })
 })

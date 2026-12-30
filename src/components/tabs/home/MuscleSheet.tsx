@@ -8,7 +8,8 @@ import {
 import { useSheetView } from '../../../hooks/useSheetView'
 import { loadMuscleView } from '../../../lib/db/views'
 import { fmtSets, fmtDate } from '../../../lib/utils'
-import { BottomSheet, SheetHeader, SheetFailed } from './BottomSheet'
+import { BottomSheet, SheetHeader } from './BottomSheet'
+import { ReadFailed } from '../../ui/ReadFailed'
 import { Icon } from '../../ui/Icon'
 import { RAMP } from './GapMap'
 import {
@@ -321,7 +322,7 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
       {/* identity */}
       <SheetHeader title={muscle} onClose={onClose} />
 
-      {view ? <MuscleReadout view={view} /> : failed && <SheetFailed what={muscle} onRetry={retry} />}
+      {view ? <MuscleReadout view={view} /> : failed && <ReadFailed what={muscle} onRetry={retry} className="mt-1 mb-3" />}
     </BottomSheet>
   )
 }

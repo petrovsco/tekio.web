@@ -1,16 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { useAppStore } from '../../../store/app'
-import {
-  homeRead, today, lastNightDate, MUSCLE_WINDOW_DAYS, muscleShort, joinNames, type QualityTile, type WholeBodyQuality,
-} from '@tekio/core'
-import { useReadRows } from '../../../hooks/useReadRows'
+import { lazy, Suspense, useRef, useState } from 'react'
+import { today, lastNightDate, type QualityTile, type WholeBodyQuality } from '@tekio/core'
 import { useHomeViewFor } from '../../../hooks/useHomeView'
 import { useReadinessViewFor } from '../../../hooks/useReadinessView'
 import { GapMap, RAMP } from './GapMap'
 import { prefetchChunks, whileReloading } from '../../../lib/staleChunk'
-import type { planPreview as PlanPreviewFn } from '../../../lib/planPreview'
 import { Icon } from '../../ui/Icon'
-import { Btn } from '../../ui/Button'
+import { ReadFailed } from '../../ui/ReadFailed'
 import { SyncLine } from './SyncLine'
 import { ReadinessGauge } from './ReadinessGauge'
 import type { FoldKind } from './FoldSheet'
@@ -27,8 +22,6 @@ const QualitySheet = lazy(() => import('./QualitySheet').then(whileReloading))
 
 type OpenSheet = { fold: FoldKind } | { muscle: string } | { recovery: true } | { quality: WholeBodyQuality }
 
-const shortLower = (name: string): string => muscleShort(name).toLowerCase()
-
 /** Bar tones on the readiness card; the gated inversion remaps them. */
 const TONE = {
   ink: { normal: '#1a1a1a', gated: '#ffffff' },
@@ -44,10 +37,6 @@ const TILE_EDGE: Record<QualityTile['edge'], string> = {
 }
 
 export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => void }) {
-  const weights = useAppStore(s => s.weights)
-  const exerciseMuscles = useAppStore(s => s.exerciseMuscles)
-  const muscleGroups = useAppStore(s => s.muscleGroups)
-
   const [sheet, setSheet] = useState<OpenSheet | null>(null)
   const prefetched = useRef(false)
   const prefetch = () => {
@@ -62,40 +51,11 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
   }
 
   // What Home prints, as the API computes it: the same view the phone apps
-  // draw (RFC 0118 step 1). The fused read itself still runs here for what the
-  // sheets explain and the plan line, until those move to views too.
-  const rows = useReadRows()
+  // draw (RFC 0118 step 1). Nothing on this screen is computed here.
   const date = today()
-  const home = useMemo(() => homeRead(rows, date), [rows, date])
   const { view, failed, retry } = useHomeViewFor(date, lastNightDate())
   // The readiness sheet's view, asked for while Home shows so the sheet opens on it.
   const readiness = useReadinessViewFor(date)
-  const { gaps, coverage } = home
-
-  // RFC 0098's layer: today's open plan as an outline and one line. The fill,
-  // the callouts, the verdict and the line above stay logged work only.
-  // Loaded only on a day with an open plan (P1): the preview needs the
-  // exercise catalogue, which would otherwise ride on Home's first paint.
-  const plans = useAppStore(s => s.plans)
-  const exerciseAliases = useAppStore(s => s.exerciseAliases)
-  const hasOpenPlan = plans.some(p => p.date === date && !p.loggedAs)
-  const [previewFn, setPreviewFn] = useState<{ run: typeof PlanPreviewFn } | null>(null)
-  useEffect(() => {
-    if (hasOpenPlan && !previewFn) import('../../../lib/planPreview').then(whileReloading).then(m => setPreviewFn({ run: m.planPreview }))
-  }, [hasOpenPlan, previewFn])
-  const preview = useMemo(
-    () => previewFn?.run({ plans, weights, exerciseMuscles, aliases: exerciseAliases, muscleGroups, date }) ?? null,
-    [previewFn, plans, weights, exerciseMuscles, exerciseAliases, muscleGroups, date],
-  )
-  const planLine = useMemo(() => {
-    if (!preview) return null
-    const closes = gaps.filter(g => preview.reached.has(g.name)).map(g => shortLower(g.name))
-    const left = preview.gapsAfter.slice(0, 3).map(g => shortLower(g.name))
-    const after = left.length ? `After it: ${joinNames(left)} still missing.` : 'After it, no muscle gap is left.'
-    return closes.length
-      ? `Today's plan reaches ${joinNames(closes)}. ${after}`
-      : `Today's plan reaches no gap. ${after}`
-  }, [preview, gaps])
 
   const header = (
     <div className="flex items-center pb-2">
@@ -109,17 +69,13 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
     return (
       <div className="text-ink">
         {header}
-        {failed && (
-          <div className="mt-6">
-            <p className="text-xs leading-[1.4] text-ink-2">Home could not be read from the server.</p>
-            <Btn small onClick={retry} className="mt-2">Try again</Btn>
-          </div>
-        )}
+        {failed && <ReadFailed what="Home" onRetry={retry} className="mt-6" />}
       </div>
     )
   }
   const { readiness: card, qualities: missing } = view
   const gated = card.gated
+  const planned = view.plan ? new Set(view.plan.reached) : undefined
 
   return (
     <div className="text-ink" onPointerDown={prefetch}>
@@ -207,8 +163,10 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
           <span className="text-[9px] font-bold tracking-[0.14em] text-ink-3">WHAT IS MISSING</span>
           <span className="text-[9px] text-ink-4">— ranked on the body · worst first</span>
         </div>
-        <GapMap states={view.map.muscles} callouts={view.map.callouts} zeroData={view.zeroData} onPick={m => setSheet({ muscle: m })} planned={preview?.reached} />
-        {planLine && <p className="text-[11px] leading-[1.35] text-ink-2 mt-1 text-pretty">{planLine}</p>}
+        <GapMap states={view.map.muscles} callouts={view.map.callouts} zeroData={view.zeroData} onPick={m => setSheet({ muscle: m })} planned={planned} />
+        {/* The day's plan is a layer (RFC 0098): the fill, the callouts, the
+            verdict and the line below stay logged work only. */}
+        {view.plan && <p className="text-[11px] leading-[1.35] text-ink-2 mt-1 text-pretty">{view.plan.line}</p>}
         {/* the seven qualities by name — the sentence the Adaptations header
             prints, from one helper (062). Power is one name in it, not a line
             of its own: it is muscle-linked, so its zero lives here, on the
@@ -257,14 +215,14 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
       <div className="mt-2 bg-white border border-line rounded-[3px] px-2.5 pt-[7px] pb-2">
         <div className="flex items-baseline gap-1.5 mb-1.5">
           <span className="text-[9px] font-bold tracking-[0.14em] text-ink-3">WHOLE-BODY QUALITIES</span>
-          <span className="text-[9px] text-ink-4">— all cardio · fill = {MUSCLE_WINDOW_DAYS} d coverage</span>
+          <span className="text-[9px] text-ink-4">— all cardio · fill = {view.windowDays} d coverage</span>
         </div>
         <div className="grid grid-cols-3 gap-1.5">
           {view.wholeBody.map(q => (
             <button
               key={q.key}
               onClick={() => setSheet({ quality: q.key })}
-              aria-label={`${q.name} ${coverage[q.key].unit}, last ${MUSCLE_WINDOW_DAYS} days`}
+              aria-label={q.label}
               className="border border-line rounded-sm px-[5px] pt-1 pb-[5px] text-left cursor-pointer"
             >
               <div className="flex items-center gap-1">

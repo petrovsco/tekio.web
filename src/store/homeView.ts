@@ -6,14 +6,14 @@ import { reportError } from '../lib/errorReport'
 // Home as the API prints it (RFC 0118 step 1). The answer is kept here, not in
 // the tab, so going back to Home shows the last one at once, and it is asked
 // for again only when what it was computed from has changed: the day, the
-// night that counts as last night, or any row Home reads.
+// night that counts as last night, any row Home reads, or the day's plan.
 export interface HomeViewStore {
   view: HomeView | null
   /** `date|lastNight` the view answers. */
   key: string | null
   /** The rows the view was computed after; null for the one fetched at start,
    *  which the first Home render adopts as its own. */
-  from: { rows: ReadRows; bodyweight: unknown } | null
+  from: { rows: ReadRows; bodyweight: unknown; plan: string } | null
   failed: boolean
 }
 

@@ -78,35 +78,3 @@ describe('planned exercises never count (RFC 0098)', () => {
     expect(misuse).toBeTypeOf('function')
   })
 })
-
-describe('planPreview (RFC 0098 layer)', async () => {
-  const { planPreview } = await import('../lib/planPreview')
-  const plan = (exercise: string, targets: PlannedExercise['targets'], extra: Partial<PlannedExercise> = {}): PlannedExercise =>
-    ({ id: exercise, date: TODAY, exercise, targets, plannedBy: 'user', ...extra })
-  const run = (plans: PlannedExercise[]) => planPreview({
-    plans, weights: [logged], exerciseMuscles: links, aliases: [], muscleGroups: groups, date: TODAY,
-  })
-
-  it('is absent with no open plan today', () => {
-    expect(run([])).toBeNull()
-    expect(run([plan('Squat', [], { date: '2026-08-29' })])).toBeNull()
-    expect(run([plan('Squat', [], { loggedAs: 'se-9' })])).toBeNull()
-  })
-
-  it('names the muscles the plan reaches and the gaps left after it', () => {
-    const p = run([plan('Squat', Array.from({ length: 40 }, () => ({ weight: 100, reps: 5 })))])!
-    expect([...p.reached]).toEqual(['Quadriceps'])
-    expect(p.gapsAfter.map(g => g.name)).not.toContain('Quadriceps')
-  })
-
-  it('reaches a catalogue lift never logged, through the links a first log would write', () => {
-    const p = run([plan('Back Squat', [])])!
-    expect(p.reached.size).toBeGreaterThan(0)
-  })
-
-  it('a plan without targets reaches its muscles but adds no sets', () => {
-    const p = run([plan('Squat', [])])!
-    expect(p.reached.has('Quadriceps')).toBe(true)
-    expect(p.gapsAfter.map(g => g.name)).toContain('Quadriceps')
-  })
-})

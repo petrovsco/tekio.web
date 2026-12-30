@@ -1,11 +1,8 @@
 import { useRef, useState } from 'react'
 import { XAxis, YAxis, Tooltip, Line } from 'recharts'
 import { useAppStore } from '../../store/app'
-import { usePrefs } from '../../store/prefs'
+import { useMobilityView } from '../../hooks/useMobilityView'
 import { today } from '@tekio/core'
-import {
-  startOfWeek, weeklyMuscleVolume, uniqSorted, WEEKLY_STRETCH_TARGET_MIN, fmtDate,
-} from '../../lib/utils'
 import { MICRO_LABEL } from '../ui/Badges'
 import { Card, SecTitle } from '../ui/Card'
 import { Inp, SelEl } from '../ui/Input'
@@ -17,6 +14,7 @@ import { HistoryList } from '../ui/HistoryList'
 import { CHART, CHART_AXIS, CHART_LINE, CHART_TOOLTIP, hoverDot } from '../ui/chart'
 import { ChartFrame } from '../ui/ChartFrame'
 import { FromPlanStrip } from '../ui/PlannedCard'
+import { ReadFailed } from '../ui/ReadFailed'
 import { SessionPlanCard } from './plans/SessionPlanCard'
 import { SessionPlanSheet } from './plans/SessionPlanSheet'
 import type { MobilityExercise, PlannedKind, PlannedSession } from '../../types'
@@ -44,7 +42,6 @@ export function MobilityTab() {
   const removeMobilityEntry = useAppStore(s => s.removeMobilityEntry)
   const openEditModal = useAppStore(s => s.openEditModal)
   const withToast = useAppStore(s => s.withToast)
-  const { weekStartDay } = usePrefs()
   const markSessionPlanLogged = useAppStore(s => s.markSessionPlanLogged)
   // The plan the form was filled from (RFC 0104): saving the form logs the
   // session and ticks the plan.
@@ -52,15 +49,12 @@ export function MobilityTab() {
   const [planSheet, setPlanSheet] = useState<{ plan?: PlannedSession; date?: string } | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
 
-  const allExNames = uniqSorted(mobility.flatMap(m => m.exercises.map(e => e.name)))
-
-  // Canonical muscle tags per exercise name (for auto-fill when re-logging).
-  const tagsByName = new Map<string, string[]>()
-  for (const m of mobility) {
-    for (const e of m.exercises) {
-      if (e.muscleGroups && e.muscleGroups.length > 0) tagsByName.set(e.name.toLowerCase(), e.muscleGroups)
-    }
-  }
+  // What the tab prints (RFC 0118): the week, the chart, the history, and what
+  // each stretch works, which the form fills in.
+  const { view, failed, retry } = useMobilityView(today())
+  const stretches = view?.stretches ?? []
+  const allExNames = stretches.map(s => s.name)
+  const tagsByName = new Map(stretches.filter(s => s.muscles.length > 0).map(s => [s.name.toLowerCase(), s.muscles]))
 
   const updateEx = (i: number, field: keyof MobilityExercise, value: string | number) => {
     setExercises(prev => prev.map((e, j) => {
@@ -114,28 +108,12 @@ export function MobilityTab() {
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const chartEx = selEx || allExNames[0] || ''
-  const chartData = mobility
-    .filter(m => m.exercises.some(e => e.name === chartEx))
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(m => ({
-      date: fmtDate(m.date, { year: 'never', relative: false }),
-      duration: m.exercises.find(e => e.name === chartEx)?.duration ?? 0,
-    }))
+  // A stretch picked earlier may have left with its last session.
+  const charted = stretches.find(s => s.name === selEx) ?? stretches[0]
 
-  const sortedMobility = [...mobility].sort((a, b) => b.date.localeCompare(a.date))
-
-  // ── Weekly per-muscle-group volume ──────────────────────────────────────────
-  const weekStart = startOfWeek(today(), weekStartDay)
-  const weekVol = weeklyMuscleVolume(mobility, weekStart)
-  const taggedGroups = [...new Set(mobility.flatMap(m => m.exercises.flatMap(e => e.muscleGroups ?? [])))]
-  const volRows = taggedGroups
-    .map(group => ({ group, minutes: weekVol[group] ?? 0 }))
-    .sort((a, b) => {
-      const am = a.minutes >= WEEKLY_STRETCH_TARGET_MIN ? 1 : 0
-      const bm = b.minutes >= WEEKLY_STRETCH_TARGET_MIN ? 1 : 0
-      return am - bm || a.minutes - b.minutes || a.group.localeCompare(b.group)
-    })
+  // A row leaves with its entry, without waiting for the next answer.
+  const byId = new Map(mobility.map(m => [m.id, m]))
+  const sessions = view?.sessions.filter(s => byId.has(s.id))
 
   return (
     <div className="flex flex-col gap-4">
@@ -230,60 +208,52 @@ export function MobilityTab() {
         </div>
       </Card></div>
 
-      {volRows.length > 0 && (
+      {view && view.volume.rows.length > 0 && (
         <Card>
-          <SecTitle>This week's stretch volume</SecTitle>
-          <p className="text-[10px] text-ink-3 mb-2.5">
-            Target: {WEEKLY_STRETCH_TARGET_MIN} min per muscle group / week
-          </p>
+          <SecTitle>{view.volume.title}</SecTitle>
+          <p className="text-[10px] text-ink-3 mb-2.5">{view.volume.target}</p>
           <div className="flex flex-col gap-2">
-            {volRows.map(({ group, minutes }) => {
-              const met = minutes >= WEEKLY_STRETCH_TARGET_MIN
-              const pct = Math.min(minutes / WEEKLY_STRETCH_TARGET_MIN, 1) * 100
-              return (
-                <div key={group}>
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="inline-flex items-center gap-1 text-xs text-ink min-w-0">
-                      {met && <Icon name="check" size={11} className="text-ink-2 shrink-0" />}
-                      <span className="truncate">{group}</span>
-                    </span>
-                    <span className="text-[11px] text-ink-2 tabular-nums shrink-0">
-                      {minutes} / {WEEKLY_STRETCH_TARGET_MIN} min
-                    </span>
-                  </div>
-                  {/* The bar is the stimulus ramp (§4): ink once the target is
-                      met, the ramp's mid step while there is still a gap. Green
-                      would be a second palette, which §1 does not allow. */}
-                  <div className="h-1.5 rounded-[2px] bg-hairline overflow-hidden">
-                    <div
-                      className={`h-full rounded-[2px] ${met ? 'bg-ink' : 'bg-ink-3'}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
+            {view.volume.rows.map(({ muscle, value, pct, met }) => (
+              <div key={muscle}>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="inline-flex items-center gap-1 text-xs text-ink min-w-0">
+                    {met && <Icon name="check" size={11} className="text-ink-2 shrink-0" />}
+                    <span className="truncate">{muscle}</span>
+                  </span>
+                  <span className="text-[11px] text-ink-2 tabular-nums shrink-0">{value}</span>
                 </div>
-              )
-            })}
+                {/* The bar is the stimulus ramp (§4): ink once the target is
+                    met, the ramp's mid step while there is still a gap. Green
+                    would be a second palette, which §1 does not allow. */}
+                <div className="h-1.5 rounded-[2px] bg-hairline overflow-hidden">
+                  <div
+                    className={`h-full rounded-[2px] ${met ? 'bg-ink' : 'bg-ink-3'}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         </Card>
       )}
 
-      {allExNames.length > 0 && (
+      {charted && (
         <Card>
-          <SecTitle>Progress — {chartEx}</SecTitle>
+          <SecTitle>Progress — {charted.name}</SecTitle>
           <div className="mb-3">
             <SelEl
-              value={chartEx}
+              value={charted.name}
               onChange={e => setSelEx(e.target.value)}
               options={allExNames.map(n => ({ value: n, label: n }))}
             />
           </div>
-          <ChartFrame data={chartData}>
-            <XAxis dataKey="date" {...CHART_AXIS} />
+          <ChartFrame data={charted.points}>
+            <XAxis dataKey="label" {...CHART_AXIS} />
             <YAxis width={28} {...CHART_AXIS} />
             <Tooltip {...CHART_TOOLTIP} formatter={(v: number) => [`${v} min`, 'Duration']} />
             <Line
               {...CHART_LINE}
-              dataKey="duration"
+              dataKey="minutes"
               stroke={CHART.line}
               activeDot={hoverDot(CHART.line)}
             />
@@ -293,34 +263,33 @@ export function MobilityTab() {
 
       <Card>
         <SecTitle>History</SecTitle>
-        <HistoryList
-          items={sortedMobility}
+        {failed && <ReadFailed what="Your sessions" onRetry={retry} />}
+        {sessions && <HistoryList
+          items={sessions}
           getDate={m => m.date}
           emptyMessage="No sessions yet"
           renderItem={m => (
             <div key={m.id} className="py-2 border-b border-hairline last:border-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-ink tabular-nums">{fmtDate(m.date)}</span>
+                <span className="text-xs font-bold text-ink tabular-nums">{m.day}</span>
                 <RowActions
-                  label={`${m.duration} min total`}
-                  onEdit={() => openEditModal({ type: 'mobility', record: m })}
+                  label={m.total}
+                  onEdit={() => openEditModal({ type: 'mobility', record: byId.get(m.id)! })}
                   onDelete={() => removeMobilityEntry(m.id)}
                 />
               </div>
-              {m.exercises.map((e, i) => (
+              {m.stretches.map((e, i) => (
                 <p key={i} className="text-[11px] text-ink-2 mt-0.5">
-                  {e.name} — <span className="tabular-nums">{e.duration} min</span>
+                  {e.name} — <span className="tabular-nums">{e.value}</span>
                   {e.notes ? ` (${e.notes})` : ''}
-                  {e.muscleGroups && e.muscleGroups.length > 0 && (
-                    // The tags are a stated fact about the row, not an urgency,
-                    // so they read as quiet meta rather than in the accent (§1).
-                    <span className="text-ink-3"> · {e.muscleGroups.join(', ')}</span>
-                  )}
+                  {/* The tags are a stated fact about the row, not an urgency,
+                      so they read as quiet meta rather than in the accent (§1). */}
+                  {e.muscles && <span className="text-ink-3"> · {e.muscles}</span>}
                 </p>
               ))}
             </div>
           )}
-        />
+        />}
       </Card>
     </div>
   )
