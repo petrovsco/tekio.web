@@ -24,6 +24,7 @@ const TAB_TITLES: Record<string, string> = {
   Cardio: 'Cardio',
   Mobility: 'Mobility',
   Donations: 'Blood Donations',
+  Account: 'My account',
   Profile: 'Profile',
   Settings: 'Settings',
 }

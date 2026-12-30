@@ -53,6 +53,15 @@ export function fmtDate(
   return `${day}${d} ${MONTHS[m - 1]}${yearPart}`
 }
 
+/** A wait in words, rounded up so that it is never too short: "40 seconds",
+ *  "12 minutes", "3 hours". */
+export function waitFor(seconds: number): string {
+  const [n, unit] = seconds < 90 ? [seconds, 'second']
+    : seconds < 90 * 60 ? [Math.ceil(seconds / 60), 'minute']
+    : [Math.ceil(seconds / 3600), 'hour']
+  return `${n} ${unit}${n === 1 ? '' : 's'}`
+}
+
 /** Returns the date (YYYY-MM-DD) of the start of the week containing `s`. */
 export const startOfWeek = (s: string, weekStart: WeekStartDay = 'monday'): string => {
   // Day arithmetic in UTC throughout: `new Date(s)` is UTC midnight, and a

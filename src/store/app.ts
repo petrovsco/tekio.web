@@ -49,6 +49,9 @@ import type { PatternKey } from '@tekio/core/catalogue'
 
 interface AppStore extends AppState {
   loading: boolean
+  /** The rows have come once. False after a start that got no answer, when an
+   *  empty list means "not read", never "nothing logged". */
+  started: boolean
   toast: string
   /** Set when the toast is about a failure that was reported (RFC 0103), so it
    *  can say so. */
@@ -295,6 +298,7 @@ export const useAppStore = create<AppStore>((set, get) => trailed({
   adaptationTargets: {},
   exerciseAliases: [],
   loading: true,
+  started: false,
   toast: '',
   toastReport: null,
   editModal: null,
@@ -355,7 +359,7 @@ export const useAppStore = create<AppStore>((set, get) => trailed({
       const kept = (p: { date: string; loggedAs?: string }) => p.loggedAs != null || p.date >= missedBefore
       void pruneMissedPlans(missedBefore).catch(() => {})
       usePrefs.setState({ sections, ...profile })
-      set({ ...start, plans: start.plans.filter(kept), sessionPlans: start.sessionPlans.filter(kept) })
+      set({ ...start, started: true, plans: start.plans.filter(kept), sessionPlans: start.sessionPlans.filter(kept) })
       staleOnFirstChange()
     } finally {
       set({ loading: false })

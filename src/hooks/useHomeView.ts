@@ -27,6 +27,10 @@ export function useHomeViewFor(date: string, lastNight: string): { view: HomeVie
   return {
     view,
     failed: failed && !view,
-    retry: () => void fetchHomeView(date, lastNight, { rows, bodyweight }),
+    // With no rows either, the whole start is asked for again: the view alone
+    // would leave every other screen empty, as if nothing had been logged.
+    retry: () => void (useAppStore.getState().started
+      ? fetchHomeView(date, lastNight, { rows, bodyweight })
+      : useAppStore.getState().bootstrap()),
   }
 }

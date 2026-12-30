@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, SelectHTMLAttributes, ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type SelectHTMLAttributes, type ReactNode, type Ref } from 'react'
 
 // SIGNAL fields (design-system §§2, 5, 6): white ground, 1px `line` border
 // that goes ink on focus, 3px radius, 12px value, 9px uppercase tracked label.
@@ -9,13 +9,15 @@ export const FIELD_LABEL = 'text-[9px] font-bold uppercase tracking-[0.14em] tex
 
 interface InpProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string
+  ref?: Ref<HTMLInputElement>
 }
 
 export function Inp({ label, className = '', ...props }: InpProps) {
+  const id = useId()
   return (
     <div className="flex flex-col gap-1 min-w-0">
-      {label && <label className={FIELD_LABEL}>{label}</label>}
-      <input className={`${FIELD} ${className}`} {...props} />
+      {label && <label htmlFor={id} className={FIELD_LABEL}>{label}</label>}
+      <input id={id} className={`${FIELD} ${className}`} {...props} />
     </div>
   )
 }

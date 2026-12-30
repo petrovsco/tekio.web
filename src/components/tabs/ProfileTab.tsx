@@ -9,8 +9,8 @@ import { HR_MAX_WINDOW_MONTHS, HR_MAX_FORMULA_INTERCEPT, HR_MAX_FORMULA_SLOPE } 
 import { ReadinessMethodCard } from './profile/ReadinessMethodCard'
 
 // Profile is who is using the app: the body the reads are computed for, and
-// the devices that measure it. How the app behaves is Settings; the account
-// (the address and Sign out) sits at the foot of the menu.
+// the devices that measure it. How the app behaves is Settings; the address and
+// the signed-in devices are My account.
 
 export function ProfileTab({ focus = null }: { focus?: string | null }) {
   const { setHrMaxStored, setBirthDate } = usePrefs()

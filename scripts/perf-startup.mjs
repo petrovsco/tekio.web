@@ -7,7 +7,7 @@
 // DOMContentLoaded but the moment the gap sentence is on screen, which is after
 // bootstrap() has loaded every domain from Supabase.
 //
-// Home answers only a signed-in person (RFC 0003), and opens through the API
+// Home answers only a signed-in person (RFC 0119), and opens through the API
 // (RFC 0094 step 4), which `vite preview` does not serve, so every run times a
 // deployed build, in a browser profile kept under ~/.cache/tekio-perf, one per
 // address, signed in once by hand:
@@ -15,8 +15,7 @@
 //   npm run perf:startup -- --sign-in --url <address>
 //
 // opens that profile in a window: pass the staging gate if there is one, ask
-// for the email link and paste the link into the same window. Close it once
-// Home shows. Then:
+// for a code and type it into the same window. Close it once Home shows. Then:
 //
 //   npm run perf:startup -- --url <address>    e.g. https://stg-app.tekio.fyi/
 //
