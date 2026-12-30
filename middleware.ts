@@ -10,7 +10,7 @@
  *   BASIC_AUTH_PASSWORD  Password
  */
 import { next, rewrite } from '@vercel/edge'
-import { gate } from './gate'
+import { gate } from './gate.js'
 
 const apiOrigin = () =>
   process.env.API_ORIGIN ||
