@@ -40,7 +40,8 @@ import { saveMorningHrv, saveCheckIn } from '../lib/db/readiness'
 import { savePlan, updatePlan, patchPlans, markPlanLogged, deletePlan, pruneMissedPlans } from '../lib/db/plans'
 import { saveSessionPlan, updateSessionPlan, markSessionPlanLogged, deleteSessionPlan, type SessionPlanPatch } from '../lib/db/sessionPlans'
 import { usePrefs } from './prefs'
-import { today } from '@tekio/core'
+import { today, lastNightDate } from '@tekio/core'
+import { fetchHomeView, useHomeView } from './homeView'
 import { startOfWeek } from '../lib/utils'
 import { breadcrumb, reportError, type ErrorReport } from '../lib/errorReport'
 import type { LiftSet } from '../types'
@@ -339,7 +340,11 @@ export const useAppStore = create<AppStore>((set, get) => trailed({
   bootstrap: async () => {
     set({ loading: true })
     try {
-      const { profile, sections, ...start } = await loadStart()
+      // Home's view is asked for beside the rows (RFC 0118), so the first
+      // screen waits on one round trip, not two. It stays the view until a row
+      // it reads changes; a failed one is asked for again when Home opens.
+      const view = fetchHomeView(today(), lastNightDate(), null)
+      const [{ profile, sections, ...start }] = await Promise.all([loadStart(), view])
       // A missed plan stays through the week it was planned in, where the
       // card's strip shows its day, and is deleted once a new week starts
       // (RFC 0104; the week was a fixed seven days until 2.2.86). The week
@@ -351,6 +356,7 @@ export const useAppStore = create<AppStore>((set, get) => trailed({
       void pruneMissedPlans(missedBefore).catch(() => {})
       usePrefs.setState({ sections, ...profile })
       set({ ...start, plans: start.plans.filter(kept), sessionPlans: start.sessionPlans.filter(kept) })
+      staleOnFirstChange()
     } finally {
       set({ loading: false })
     }
@@ -521,3 +527,27 @@ export const useAppStore = create<AppStore>((set, get) => trailed({
     save: saveColdEntry, del: deleteColdEntry, update: updateColdEntry,
   }),
 }))
+
+/** The view fetched at start answers the rows loaded with it. Until Home has
+ *  taken it as its own, any change to what it reads (a write made on another
+ *  tab first, a profile setting) makes Home ask again when it opens. */
+function staleOnFirstChange() {
+  const rows = (s: AppStore) => [
+    s.weights, s.cardio, s.sports, s.sleep, s.donations, s.readinessInputs, s.muscleGroups,
+    s.exerciseMuscles, s.exerciseAdaptations, s.adaptationTargets, s.bodyweight,
+  ]
+  const prefs = (p: ReturnType<typeof usePrefs.getState>) => [p.hrMaxStored, p.hrMaxSource, p.birthDate, p.readinessMethod]
+  const rowsAtStart = rows(useAppStore.getState())
+  const prefsAtStart = prefs(usePrefs.getState())
+  const changed = (a: unknown[], b: unknown[]) => a.some((v, i) => v !== b[i])
+  const stop = () => { offRows(); offPrefs() }
+  const check = () => {
+    if (useHomeView.getState().from !== null) return stop()
+    if (changed(rows(useAppStore.getState()), rowsAtStart) || changed(prefs(usePrefs.getState()), prefsAtStart)) {
+      useHomeView.setState({ key: null })
+      stop()
+    }
+  }
+  const offRows = useAppStore.subscribe(check)
+  const offPrefs = usePrefs.subscribe(check)
+}
