@@ -1,147 +1,85 @@
-import { useMemo } from 'react'
-import type { Adaptation, CardioEntry, EditModalTarget, SportEntry } from '../../../types'
+import type { QualitySessionRow, WholeBodyQuality } from '@tekio/core'
+import { today } from '@tekio/core'
 import { useAppStore } from '../../../store/app'
-import {
-  muscleWindow, classifyCardioAdaptations, classifySportAdaptations, type AdaptationSummary,
-  MUSCLE_WINDOW_DAYS, today, daysBetween,
-} from '@tekio/core'
-import { useHrMax } from '../../../hooks/useHrMax'
-import { fmtAgo, formatDurationMins, fmtDate } from '../../../lib/utils'
-import { BottomSheet, SheetHeader } from './BottomSheet'
+import { useSheetView } from '../../../hooks/useSheetView'
+import { loadQualityView } from '../../../lib/db/views'
+import { BottomSheet, SheetHeader, SheetFailed } from './BottomSheet'
 import { QUALITY_SHORT } from '../adaptations/labels'
 
 // The whole-body quality drill-in (T2): what a tap on a VO₂MAX / ANAEROBIC /
 // ENDURANCE tile reveals — the sessions inside the coverage window that
-// credited it. Each row is classified by the same calls `adaptationCoverage`
-// makes, so the list is exactly the count behind the tile's fill, never a
-// second opinion. Tap a row to correct it.
-
-export type WholeBodyQuality = Extract<Adaptation, 'vo2max' | 'anaerobic_capacity' | 'endurance'>
-
-type Row =
-  | { kind: 'cardio'; entry: CardioEntry; credits: Adaptation[] }
-  | { kind: 'sport'; entry: SportEntry; credits: Adaptation[] }
-
-/** "Tue 3 Mar", with the year once the date is not in the current one — the
- *  last eligible session can sit a year or more back. */
-const fmtDay = (date: string): string => fmtDate(date, { weekday: true })
+// credited it, as the API prints them (RFC 0118). Tap a row to correct it.
 
 interface QualitySheetProps {
   quality: WholeBodyQuality
-  /** The quality's coverage — volume, target and unit — from the same call the
-   *  tile reads, so the title is the tile's number (roadmap 0012). */
-  summary: AdaptationSummary
   onClose: () => void
 }
 
-export default function QualitySheet({ quality, summary, onClose }: QualitySheetProps) {
-  const cardio = useAppStore(s => s.cardio)
-  const sports = useAppStore(s => s.sports)
-  const openEditModal = useAppStore(s => s.openEditModal)
-  const { hrMax } = useHrMax()
-
-  const date = today()
-  const { from } = muscleWindow(date)
-  // Every session that ever credited the quality, newest first. The window's
-  // rows are the list; the newest one before it is the reference an empty
-  // window shows at the foot.
-  const credited = useMemo(() => {
-    const out: Row[] = []
-    for (const entry of cardio) {
-      if (entry.date > date) continue
-      const credits = classifyCardioAdaptations(entry, hrMax)
-      if (credits.includes(quality)) out.push({ kind: 'cardio', entry, credits })
-    }
-    for (const entry of sports) {
-      if (entry.date > date) continue
-      const credits = classifySportAdaptations(entry)
-      if (credits.includes(quality)) out.push({ kind: 'sport', entry, credits })
-    }
-    return out.sort((a, b) => b.entry.date.localeCompare(a.entry.date))
-  }, [cardio, sports, hrMax, quality, date])
-  const rows = credited.filter(r => r.entry.date >= from)
-  const lastBefore = rows.length === 0 ? credited[0] ?? null : null
-
-  const target = Math.round(summary.target * 10) / 10
-  // Endurance counts minutes (Galpin's side of 0012's fork); the others count
-  // the sessions listed below.
-  const title = summary.unit === 'minutes'
-    ? `${Math.round(summary.volume)} of ${Math.round(summary.target)} min`
-    : `${rows.length} of ${target} session${target === 1 ? '' : 's'}`
+export default function QualitySheet({ quality, onClose }: QualitySheetProps) {
+  const { view, failed, retry } = useSheetView('quality', quality, today(), loadQualityView)
 
   return (
     <BottomSheet onClose={onClose} label={QUALITY_SHORT[quality]}>
       <SheetHeader
-        eyebrow={`${QUALITY_SHORT[quality]} · LAST ${MUSCLE_WINDOW_DAYS} DAYS`}
-        title={title}
-        sub={rows.length === 0
-          ? credited.length === 0
-            ? `Nothing on record has credited ${QUALITY_SHORT[quality].toLowerCase()} yet.`
-            : `Nothing in the window credited ${QUALITY_SHORT[quality].toLowerCase()}.`
-          : undefined}
+        eyebrow={view?.eyebrow ?? QUALITY_SHORT[quality]}
+        title={view?.title}
+        sub={view?.sub ?? undefined}
         onClose={onClose}
         className="mb-2"
       />
+      {failed && <SheetFailed what="These sessions" onRetry={retry} />}
 
-      {rows.length > 0 && (
+      {view && view.rows.length > 0 && (
         <div className="border-t border-line">
-          {rows.map(r => (
-            <SessionRow key={`${r.kind}-${r.entry.id}`} row={r} quality={quality} onEdit={openEditModal} />
-          ))}
+          {view.rows.map(r => <SessionRow key={`${r.kind}-${r.id}`} row={r} />)}
         </div>
       )}
 
-      {lastBefore && (
+      {view?.last && (
         <div className="mt-2.5">
-          <div className="text-[9px] font-bold tracking-[0.1em] text-ink-3">
-            LAST ELIGIBLE SESSION · {fmtAgo(daysBetween(lastBefore.entry.date, date)).toUpperCase()}
-          </div>
+          <div className="text-[9px] font-bold tracking-[0.1em] text-ink-3">{view.last.label}</div>
           <div className="border-t border-line mt-1">
-            <SessionRow row={lastBefore} quality={quality} onEdit={openEditModal} />
+            <SessionRow row={view.last.row} />
           </div>
         </div>
       )}
 
-      <div className="text-[9px] text-ink-3 mt-2.5 text-pretty">
-        Cardio and sport sessions, classified the way the tile counts them. Tap
-        one to correct it.
-      </div>
+      {view && (
+        <div className="text-[9px] text-ink-3 mt-2.5 text-pretty">
+          Cardio and sport sessions, classified the way the tile counts them. Tap
+          one to correct it.
+        </div>
+      )}
     </BottomSheet>
   )
 }
 
-/** One credited session, tap to correct it. */
-function SessionRow({ row: r, quality, onEdit }: {
-  row: Row
-  quality: WholeBodyQuality
-  onEdit: (target: EditModalTarget) => void
-}) {
-  const others = r.credits.filter(c => c !== quality)
-  const name = r.kind === 'cardio'
-    ? `${r.entry.type}${r.entry.format === 'intervals' ? ' · intervals' : ''}`
-    : r.entry.sport
-  const facts = [
-    r.entry.duration != null ? formatDurationMins(r.entry.duration) : null,
-    r.kind === 'cardio' && r.entry.distance ? `${r.entry.distance} km` : null,
-    r.entry.avgHr ? `${r.entry.avgHr} bpm` : null,
-  ].filter(Boolean).join(' · ')
+/** One credited session, tap to correct it: the row names its log entry. */
+function SessionRow({ row: r }: { row: QualitySessionRow }) {
+  const openEditModal = useAppStore(s => s.openEditModal)
+  const edit = () => {
+    const { cardio, sports } = useAppStore.getState()
+    if (r.kind === 'cardio') {
+      const record = cardio.find(e => e.id === r.id)
+      if (record) openEditModal({ type: 'cardio', record })
+    } else {
+      const record = sports.find(e => e.id === r.id)
+      if (record) openEditModal({ type: 'sport', record })
+    }
+  }
   return (
     <button
-      onClick={() => onEdit(r.kind === 'cardio'
-        ? { type: 'cardio', record: r.entry }
-        : { type: 'sport', record: r.entry })}
+      onClick={edit}
       className="w-full flex items-baseline justify-between gap-3 py-2 border-b border-line text-left cursor-pointer"
     >
       <div className="min-w-0">
-        <div className="text-xs font-semibold truncate">{name}</div>
+        <div className="text-xs font-semibold truncate">{r.name}</div>
         <div className="text-[9px] text-ink-2 mt-0.5">
-          {facts || '—'}
-          {others.length > 0 && (
-            <span className="text-ink-3"> · also {others.map(o => QUALITY_SHORT[o]).join(', ')}</span>
-          )}
+          {r.facts}
+          {r.also && <span className="text-ink-3"> · also {r.also}</span>}
         </div>
       </div>
-      <span className="text-[10px] text-ink-2 shrink-0">{fmtDay(r.entry.date)}</span>
+      <span className="text-[10px] text-ink-2 shrink-0">{r.day}</span>
     </button>
   )
 }

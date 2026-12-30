@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../../../store/app'
 import {
-  homeRead, today, lastNightDate, MUSCLE_WINDOW_DAYS, muscleShort, joinNames, type QualityTile,
+  homeRead, today, lastNightDate, MUSCLE_WINDOW_DAYS, muscleShort, joinNames, type QualityTile, type WholeBodyQuality,
 } from '@tekio/core'
 import { useReadRows } from '../../../hooks/useReadRows'
 import { useHomeViewFor } from '../../../hooks/useHomeView'
@@ -14,7 +14,6 @@ import { Btn } from '../../ui/Button'
 import { SyncLine } from './SyncLine'
 import { ReadinessGauge } from './ReadinessGauge'
 import type { FoldKind } from './FoldSheet'
-import type { WholeBodyQuality } from './QualitySheet'
 
 // The fused Home read (roadmap 010/018, design-system.md, language SIGNAL).
 // Everything here is T1: the whole five-second answer and nothing else — no
@@ -304,7 +303,6 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
               ? (
                 <QualitySheet
                   quality={sheet.quality}
-                  summary={coverage[sheet.quality]}
                   onClose={() => setSheet(null)}
                 />
               )

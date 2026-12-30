@@ -2,17 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import type { LiftSet } from '../../../types'
 import { useAppStore } from '../../../store/app'
 import {
-  muscleStates, muscleWeeklySets, muscleSources, muscleQualityMix, windowMuscleTarget,
-  HISTORY_WEEKS, MUSCLE_QUALITIES, type MuscleSource, RECOVER_DAYS, MUSCLE_WINDOW_DAYS,
-  MUSCLE_SET_TARGET, WEEKLY_SET_FLOOR, today, GAP_CUTOFF, targetShape, isTimedSet,
-  normaliseExerciseName as norm, resolveExerciseName,
+  muscleSources, type MuscleSource, type MuscleDimension, type MuscleStanding, type MuscleView, type MuscleWeek,
+  today, isTimedSet, normaliseExerciseName as norm, resolveExerciseName,
 } from '@tekio/core'
-import { fmtSets, fmtAgo, fmtDate } from '../../../lib/utils'
-import { BottomSheet, SheetHeader } from './BottomSheet'
+import { useSheetView } from '../../../hooks/useSheetView'
+import { loadMuscleView } from '../../../lib/db/views'
+import { fmtSets, fmtDate } from '../../../lib/utils'
+import { BottomSheet, SheetHeader, SheetFailed } from './BottomSheet'
 import { Icon } from '../../ui/Icon'
-import { rampStep } from '@tekio/core'
 import { RAMP } from './GapMap'
-import { QUALITY_SHORT } from '../adaptations/labels'
 import {
   EXERCISE_CATALOGUE, CATALOGUE_ALIASES, catalogueEntryFor, linksFor, isTimedName, MOVEMENT_PATTERNS, type PatternKey,
 } from '@tekio/core/catalogue'
@@ -62,38 +60,15 @@ const feedsIn = (links: Record<string, unknown>, muscle: string) => links[muscle
 export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
   const weights = useAppStore(s => s.weights)
   const exerciseMuscles = useAppStore(s => s.exerciseMuscles)
-  const muscleGroups = useAppStore(s => s.muscleGroups)
-  const exerciseAdaptations = useAppStore(s => s.exerciseAdaptations)
-  const adaptationTargets = useAppStore(s => s.adaptationTargets)
   const addWeightEntry = useAppStore(s => s.addWeightEntry)
   const exerciseAliases = useAppStore(s => s.exerciseAliases)
 
-  const state = useMemo(
-    () => muscleStates(weights, exerciseMuscles, muscleGroups).find(s => s.name === muscle),
-    [weights, exerciseMuscles, muscleGroups, muscle],
-  )
-  const weeks = useMemo(
-    () => muscleWeeklySets(weights, exerciseMuscles, muscle),
-    [weights, exerciseMuscles, muscle],
-  )
+  // What the sheet prints, from the API (RFC 0118). Which lifts can be logged
+  // for the muscle, below, is the log flow's own.
+  const { view, failed, retry } = useSheetView('muscle', muscle, today(), loadMuscleView)
   const sources = useMemo(
     () => muscleSources(weights, exerciseMuscles, muscle),
     [weights, exerciseMuscles, muscle],
-  )
-  // Each quality's own target — the number and unit the Adaptations map draws
-  // every muscle against, through the same resolver and the same scaler (064);
-  // power counts sessions, the other three sets (roadmap 0012).
-  const shapes = useMemo(
-    () => Object.fromEntries(MUSCLE_QUALITIES.map(q => [q, targetShape(q, adaptationTargets)])) as
-      Record<(typeof MUSCLE_QUALITIES)[number], ReturnType<typeof targetShape>>,
-    [adaptationTargets],
-  )
-  const mix = useMemo(
-    () => muscleQualityMix(
-      weights, exerciseMuscles, muscle, exerciseAdaptations, undefined,
-      Object.fromEntries(MUSCLE_QUALITIES.map(q => [q, shapes[q].unit])),
-    ),
-    [weights, exerciseMuscles, muscle, exerciseAdaptations, shapes],
   )
 
   // The sheet in steps (RFC 0100): the read, then which exercise, then its
@@ -119,42 +94,6 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
     const t = window.setTimeout(() => setSaved(null), SAVED_NOTE_MS)
     return () => window.clearTimeout(t)
   }, [saved])
-
-  const sets = state?.sets ?? 0
-  const daysSince = state?.daysSince ?? null
-  const fill = state?.fillFraction ?? 0
-  const recovering = state?.recovering ?? false
-
-  const verdict = daysSince === null
-    ? {
-        text: 'Never trained.', invert: true, icon: 'M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z',
-        sub: `Zero sets in the last ${MUSCLE_WINDOW_DAYS} days and no logged history — the biggest kind of gap.`,
-      }
-    : recovering
-      ? {
-          text: 'Recently hit — leave it.', invert: false, icon: 'M9 6v12M15 6v12',
-          sub: `Last stimulus ${fmtAgo(daysSince)} — inside the ${RECOVER_DAYS * 24} h recovery window.`,
-        }
-      : fill >= 1
-        ? {
-            text: 'Recovered — but back off.', invert: false, icon: 'M5 12h14',
-            sub: `At ${Math.round(fill * 100)}% of the ${MUSCLE_WINDOW_DAYS}-day target with ${fmtSets(sets)} sets. It is available; it is just not what is missing.`,
-          }
-        : fill < GAP_CUTOFF
-          ? {
-              text: 'Train it.', invert: true, icon: 'M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z',
-              sub: `Fully recovered and under target: ${fmtSets(sets)} sets in ${MUSCLE_WINDOW_DAYS} days, last stimulus ${daysSince} d ago.`,
-            }
-          : {
-              text: 'Recovered, close to target.', invert: false, icon: 'M5 12l5 5L19 7',
-              sub: `${fmtSets(sets)} sets in ${MUSCLE_WINDOW_DAYS} days — ${Math.round(fill * 100)}% of the target and recovered.`,
-            }
-
-  const recPct = daysSince === null
-    ? 100
-    : Math.min(100, Math.round((100 * daysSince) / RECOVER_DAYS))
-  const weekScale = Math.max(WEEKLY_SET_FLOOR, ...weeks)
-  const fedBy = sources.filter(s => s.windowSets > 0).sort((a, b) => b.windowSets - a.windowSets)
 
   // Every exercise that can feed this muscle: the ones logged, most recent
   // first, then the linked ones never logged, primary movers first, then the
@@ -382,11 +321,33 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
       {/* identity */}
       <SheetHeader title={muscle} onClose={onClose} />
 
+      {view ? <MuscleReadout view={view} /> : failed && <SheetFailed what={muscle} onRetry={retry} />}
+    </BottomSheet>
+  )
+}
+
+/** The verdict's mark: a ring for work to do, a pause, a dash, a tick. */
+const STANDING_ICON: Record<MuscleStanding, string> = {
+  untrained: 'M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z',
+  gap: 'M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z',
+  recovering: 'M9 6v12M15 6v12',
+  over: 'M5 12h14',
+  close: 'M5 12l5 5L19 7',
+}
+
+const WEEK_INK: Record<MuscleWeek['tone'], string> = { none: '#e2e2e0', under: '#8f8f8f', met: '#1a1a1a' }
+
+/** What the muscle's view says: verdict, dimensions, weeks, sources, mix. */
+function MuscleReadout({ view }: { view: MuscleView }) {
+  const { verdict, weeks, mix } = view
+  const asks = verdict.standing === 'untrained' || verdict.standing === 'gap'
+  return (
+    <>
       {/* the one-line verdict: both dimensions at once */}
-      <div className={`mt-2 px-[11px] py-[9px] border border-ink rounded-[3px] ${verdict.invert ? 'bg-ink text-white' : 'bg-white'}`}>
+      <div className={`mt-2 px-[11px] py-[9px] border border-ink rounded-[3px] ${asks ? 'bg-ink text-white' : 'bg-white'}`}>
         <div className="flex items-center gap-[7px]">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d={verdict.icon} />
+            <path d={STANDING_ICON[verdict.standing]} />
           </svg>
           <span className="text-[15px] font-bold tracking-[-0.01em]">{verdict.text}</span>
         </div>
@@ -395,53 +356,26 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
 
       {/* the two dimensions, split */}
       <div className="grid grid-cols-2 gap-2 mt-2.5">
-        <div className="border border-line rounded-[3px] px-2.5 pt-2 pb-[9px]">
-          <div className="text-[8px] font-bold tracking-[0.12em] text-ink-3">STIMULUS</div>
-          <div className="flex items-baseline gap-1 mt-0.5">
-            <span className="text-[25px] font-bold tracking-[-0.03em]">{fmtSets(sets)}</span>
-            <span className="text-[11px] text-ink-2">/ {MUSCLE_SET_TARGET} hard sets</span>
-          </div>
-          <div className="h-[5px] bg-line rounded-[2px] mt-[5px]">
-            <div className="h-[5px] bg-ink rounded-[2px]" style={{ width: `${Math.min(100, Math.round(fill * 100))}%` }} />
-          </div>
-          <div className="text-[9px] text-ink-3 mt-1">
-            {MUSCLE_WINDOW_DAYS}-day window · {WEEKLY_SET_FLOOR}/wk · power sets count on their own map
-          </div>
-        </div>
-        <div className="border border-line rounded-[3px] px-2.5 pt-2 pb-[9px]">
-          <div className="text-[8px] font-bold tracking-[0.12em] text-ink-3">RECOVERY</div>
-          <div className="flex items-baseline gap-1 mt-0.5">
-            <span className="text-[25px] font-bold tracking-[-0.03em]">{daysSince ?? '—'}</span>
-            <span className="text-[11px] text-ink-2">{daysSince === null ? 'never trained' : 'days ago'}</span>
-          </div>
-          <div className="h-[5px] bg-line rounded-[2px] mt-[5px]">
-            <div className="h-[5px] bg-ink rounded-[2px]" style={{ width: `${recPct}%` }} />
-          </div>
-          <div className="text-[9px] text-ink-3 mt-1">
-            recovered after {RECOVER_DAYS * 24} h
-          </div>
-        </div>
+        <Dimension label="STIMULUS" d={view.stimulus} />
+        <Dimension label="RECOVERY" d={view.recovery} />
       </div>
 
       {/* recent volume, per week — history, not the fill's window */}
       <div className="mt-2.5 border border-line rounded-[3px] px-2.5 pt-2 pb-[9px]">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-[8px] font-bold tracking-[0.12em] text-ink-3">SETS PER WEEK, LAST {HISTORY_WEEKS} WEEKS</span>
+          <span className="text-[8px] font-bold tracking-[0.12em] text-ink-3">{weeks.title}</span>
           <span className="grow" />
-          <span className="text-[9px] text-ink-3">target {WEEKLY_SET_FLOOR}/wk</span>
+          <span className="text-[9px] text-ink-3">{weeks.target}</span>
         </div>
         <div className="flex items-end gap-[7px] h-[54px] mt-[7px]">
-          {weeks.map((n, i) => (
-            <div key={i} className="grow flex flex-col items-center justify-end gap-[3px] h-[54px]">
-              <span className={`text-[9px] font-semibold ${n === 0 ? 'text-[#c9c9c7]' : 'text-ink'}`}>{fmtSets(n)}</span>
+          {weeks.bars.map(w => (
+            <div key={w.label} className="grow flex flex-col items-center justify-end gap-[3px] h-[54px]">
+              <span className={`text-[9px] font-semibold ${w.tone === 'none' ? 'text-[#c9c9c7]' : 'text-ink'}`}>{w.value}</span>
               <div
                 className="w-full rounded-[1px]"
-                style={{
-                  height: `${Math.max(2, Math.round((n / weekScale) * 40))}px`,
-                  background: n === 0 ? '#e2e2e0' : n < WEEKLY_SET_FLOOR ? '#8f8f8f' : '#1a1a1a',
-                }}
+                style={{ height: `${Math.max(2, Math.round(w.share * 40))}px`, background: WEEK_INK[w.tone] }}
               />
-              <span className="text-[8px] text-ink-4">w{i + 1}</span>
+              <span className="text-[8px] text-ink-4">{w.label}</span>
             </div>
           ))}
         </div>
@@ -451,15 +385,15 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
       {/* which exercises fed it, in the window */}
       <div className="mt-2.5">
         <div className="text-[8px] font-bold tracking-[0.12em] text-ink-3 mb-[5px]">WHAT FED IT</div>
-        {fedBy.length === 0 ? (
-          <div className="text-[11px] text-ink-2">— nothing in the last {MUSCLE_WINDOW_DAYS} days</div>
+        {view.fedBy.length === 0 ? (
+          <div className="text-[11px] text-ink-2">{view.fedByNone}</div>
         ) : (
           <div className="flex flex-col gap-1">
-            {fedBy.map(s => (
+            {view.fedBy.map(s => (
               <div key={s.exercise} className="flex items-baseline gap-2 text-[12px]">
                 <span className="font-semibold">{s.exercise}</span>
                 <span className="grow border-b border-dotted border-chrome" />
-                <span className="text-ink-2">{fmtSets(s.windowSets)} sets</span>
+                <span className="text-ink-2">{s.sets}</span>
               </div>
             ))}
           </div>
@@ -471,41 +405,43 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
           judgement and not arithmetic left to the reader (064). Same ramp as
           the body map: these are muscle numbers, and the ramp is a muscle
           rule (063). */}
-        <div className="mt-2.5">
-          <div className="flex items-baseline gap-1.5 mb-[5px]">
-            <span className="text-[8px] font-bold tracking-[0.12em] text-ink-3">QUALITY MIX, LAST {MUSCLE_WINDOW_DAYS} DAYS</span>
-            <span className="text-[8px] text-ink-4">— of its own target</span>
-          </div>
-          <div className="flex gap-1.5">
-            {MUSCLE_QUALITIES.map(q => {
-              const target = windowMuscleTarget(shapes[q].weekly)
-              const fraction = target > 0 ? mix[q] / target : 0
-              return (
-                <div key={q} className="grow basis-0 border border-line rounded-[2px] px-1.5 pt-1 pb-[5px] text-center">
-                  <div className={`text-[13px] font-bold ${mix[q] === 0 ? 'text-ink-4' : 'text-ink'}`}>
-                    {fmtSets(mix[q])}
-                    <span className="text-[8px] font-normal text-ink-3">
-                      /{fmtSets(target)}{shapes[q].unit === 'sessions' ? ' sess' : ''}
-                    </span>
-                  </div>
-                  <div className="h-[3px] mt-1 rounded-sm bg-line overflow-hidden">
-                    <div
-                      className="h-[3px] rounded-sm"
-                      style={{
-                        width: `${Math.min(100, fraction * 100)}%`,
-                        background: RAMP[rampStep(fraction)],
-                      }}
-                    />
-                  </div>
-                  <div className="text-[7px] text-ink-3 tracking-[0.04em] mt-1">{QUALITY_SHORT[q]}</div>
-                </div>
-              )
-            })}
-          </div>
+      <div className="mt-2.5">
+        <div className="flex items-baseline gap-1.5 mb-[5px]">
+          <span className="text-[8px] font-bold tracking-[0.12em] text-ink-3">{mix.title}</span>
+          <span className="text-[8px] text-ink-4">— of its own target</span>
         </div>
+        <div className="flex gap-1.5">
+          {mix.items.map(q => (
+            <div key={q.key} className="grow basis-0 border border-line rounded-[2px] px-1.5 pt-1 pb-[5px] text-center">
+              <div className={`text-[13px] font-bold ${q.none ? 'text-ink-4' : 'text-ink'}`}>
+                {q.value}
+                <span className="text-[8px] font-normal text-ink-3">{q.of}</span>
+              </div>
+              <div className="h-[3px] mt-1 rounded-sm bg-line overflow-hidden">
+                <div className="h-[3px] rounded-sm" style={{ width: `${q.pct}%`, background: RAMP[q.step] }} />
+              </div>
+              <div className="text-[7px] text-ink-3 tracking-[0.04em] mt-1">{q.label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
 
-
-    </BottomSheet>
+function Dimension({ label, d }: { label: string; d: MuscleDimension }) {
+  return (
+    <div className="border border-line rounded-[3px] px-2.5 pt-2 pb-[9px]">
+      <div className="text-[8px] font-bold tracking-[0.12em] text-ink-3">{label}</div>
+      <div className="flex items-baseline gap-1 mt-0.5">
+        <span className="text-[25px] font-bold tracking-[-0.03em]">{d.value}</span>
+        <span className="text-[11px] text-ink-2">{d.unit}</span>
+      </div>
+      <div className="h-[5px] bg-line rounded-[2px] mt-[5px]">
+        <div className="h-[5px] bg-ink rounded-[2px]" style={{ width: `${d.pct}%` }} />
+      </div>
+      <div className="text-[9px] text-ink-3 mt-1">{d.note}</div>
+    </div>
   )
 }
 
