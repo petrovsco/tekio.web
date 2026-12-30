@@ -5,6 +5,7 @@ import { useAdaptationsViewFor } from '../../hooks/useAdaptationsView'
 import type { Adaptation } from '../../types'
 import { Btn } from '../ui/Button'
 import { Icon } from '../ui/Icon'
+import { ReadFailed } from '../ui/ReadFailed'
 import { GapMap } from './home/GapMap'
 import { EffortSpectrum } from './adaptations/EffortSpectrum'
 import { MAP_QUALITIES, QUALITY_SHORT } from './adaptations/labels'
@@ -59,14 +60,7 @@ export function AdaptationsTab({ setTab, initialMuscle }: AdaptationsTabProps) {
   // Nothing is drawn from a guess: until the API answers, nothing; with no
   // answer, the reason and a way to ask again.
   if (!view) {
-    return failed
-      ? (
-        <div className="text-ink">
-          <p className="text-xs leading-[1.4] text-ink-2">Adaptations could not be read from the server.</p>
-          <Btn small onClick={retry} className="mt-2">Try again</Btn>
-        </div>
-      )
-      : null
+    return failed ? <ReadFailed what="Adaptations" onRetry={retry} className="text-ink" /> : null
   }
   const { zeroData, windowDays } = view
   const map = view.maps[quality]

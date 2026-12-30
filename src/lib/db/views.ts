@@ -1,4 +1,6 @@
-import type { AdaptationsView, HomeView, MuscleView, QualityView, ReadinessView, WholeBodyQuality } from '@tekio/core'
+import type {
+  AdaptationsView, CardioLens, CardioProgressView, CardioView, HomeView, MuscleView, QualityView, ReadinessView, WholeBodyQuality,
+} from '@tekio/core'
 import { api, body } from '../api'
 
 // What Home prints, computed by the API (RFC 0118 step 1): the same answer the
@@ -29,3 +31,11 @@ export const loadMuscleView = (muscle: string, date: string): Promise<MuscleView
 
 export const loadQualityView = (quality: WholeBodyQuality, date: string): Promise<QualityView> =>
   body(api.GET('/api/view/quality', { params: { query: { date, quality } } })) as Promise<QualityView>
+
+// Cardio's history, every session in words, and its chart for one lens and
+// filter in every time frame, so changing the frame asks nothing more.
+export const loadCardioView = (date: string): Promise<CardioView> =>
+  body(api.GET('/api/view/cardio', { params: { query: { date } } })) as Promise<CardioView>
+
+export const loadCardioProgress = (lens: CardioLens, filter: string, date: string): Promise<CardioProgressView> =>
+  body(api.GET('/api/view/cardio/progress', { params: { query: { date, lens, filter } } })) as Promise<CardioProgressView>

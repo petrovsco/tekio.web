@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useAppStore } from '../../../store/app'
-import { TIME_FRAMES, withinTimeFrame, uniqSorted, type TimeFrame } from '../../../lib/utils'
+import { TIME_FRAMES, type CardioProgressView, type TimeFrame } from '@tekio/core'
 import { MICRO_LABEL } from '../../ui/Badges'
 import { SelEl } from '../../ui/Input'
 
@@ -21,27 +20,13 @@ function RecordStat({ label, value }: { label: string; value: number }) {
  * It lived on the Sessions per week card until that chart was cut
  * (tekio.rfcs/rfcs/done/0034-v2-1-candidates-tbc.md): Home already reads session
  * counts against their targets, and the record was the one thing it held that
- * nothing else shows.
+ * nothing else shows. The API counts it against each opponent in each frame
+ * (RFC 0118), so both pickers only choose which count to show.
  */
-export function WinLossRecord({ sport }: { sport: string }) {
+export function WinLossRecord({ record }: { record: NonNullable<CardioProgressView['record']> }) {
   const [competitor, setCompetitor] = useState('')
   const [frame, setFrame] = useState<TimeFrame>('All time')
-  const sports = useAppStore(s => s.sports)
-  const sportTypes = useAppStore(s => s.sportTypes)
-
-  const sportType = sportTypes.find(t => t.name.toLowerCase() === sport.toLowerCase())
-  if (!sportType?.hasCompetitor) return null
-
-  const competitors = uniqSorted(
-    sports.filter(d => d.sport === sport).flatMap(d => d.competitorNames ?? [])
-  )
-  const entries = sports.filter(d =>
-    d.sport === sport &&
-    d.result &&
-    withinTimeFrame(d.date, frame) &&
-    (!competitor || (d.competitorNames ?? []).includes(competitor))
-  )
-  const count = (r: string) => entries.filter(d => d.result === r).length
+  const result = record.results.find(r => r.frame === frame && (r.competitor ?? '') === competitor)
 
   return (
     <div className="flex flex-col gap-2.5 mb-3 px-2.5 py-2.5 rounded-[3px] bg-hairline border border-line">
@@ -52,7 +37,7 @@ export function WinLossRecord({ sport }: { sport: string }) {
           onChange={e => setCompetitor(e.target.value)}
           options={[
             { value: '', label: 'All competitors' },
-            ...competitors.map(c => ({ value: c, label: c })),
+            ...record.competitors.map(c => ({ value: c, label: c })),
           ]}
         />
         <SelEl
@@ -63,9 +48,9 @@ export function WinLossRecord({ sport }: { sport: string }) {
         />
       </div>
       <div className="flex items-center justify-center gap-8">
-        <RecordStat label="Win" value={count('win')} />
-        <RecordStat label="Loss" value={count('loss')} />
-        <RecordStat label="Tie" value={count('tie')} />
+        <RecordStat label="Win" value={result?.win ?? 0} />
+        <RecordStat label="Loss" value={result?.loss ?? 0} />
+        <RecordStat label="Tie" value={result?.tie ?? 0} />
       </div>
     </div>
   )

@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { daysBetween, groupBy, today, lastNightDate } from '@tekio/core'
 import {
-  mergeById, oneRM, bestOneRM, isSetPR, weightsPickerNames, withinTimeFrame,
-  weekKey, grainForFrame, rollupCardio, hasLonePoint, uniqSorted, fmtSets, fmtAgo,
+  mergeById, oneRM, bestOneRM, isSetPR, weightsPickerNames, uniqSorted, fmtSets, fmtAgo,
   formatDurationMins, parseDurationMins, fmtDate, startOfWeek,
 } from '../lib/utils'
 import type { WeightEntry, ExerciseMuscleLink } from '../types'
@@ -80,134 +79,6 @@ describe('fmtAgo', () => {
     expect(fmtAgo(0)).toBe('today')
     expect(fmtAgo(1)).toBe('1 d ago')
     expect(fmtAgo(116)).toBe('116 d ago')
-  })
-})
-
-describe('withinTimeFrame', () => {
-  const ref = '2026-09-06'
-
-  it('All time admits everything', () => {
-    expect(withinTimeFrame('2023-05-13', 'All time', ref)).toBe(true)
-  })
-
-  it('This year is the calendar year of the reference date', () => {
-    expect(withinTimeFrame('2026-01-01', 'This year', ref)).toBe(true)
-    expect(withinTimeFrame('2025-12-31', 'This year', ref)).toBe(false)
-  })
-
-  it('Last N days is inclusive of the cutoff day', () => {
-    expect(withinTimeFrame('2026-08-07', 'Last 30 days', ref)).toBe(true)
-    expect(withinTimeFrame('2026-08-06', 'Last 30 days', ref)).toBe(false)
-    expect(withinTimeFrame('2026-06-08', 'Last 90 days', ref)).toBe(true)
-    expect(withinTimeFrame('2026-06-07', 'Last 90 days', ref)).toBe(false)
-  })
-
-  it('crosses a year boundary by the calendar, not the year', () => {
-    expect(withinTimeFrame('2025-12-20', 'Last 30 days', '2026-01-10')).toBe(true)
-  })
-})
-
-describe('grainForFrame', () => {
-  it('follows the frame, not the point count', () => {
-    expect(grainForFrame('Last 30 days')).toBe('session')
-    expect(grainForFrame('Last 90 days')).toBe('session')
-    expect(grainForFrame('This year')).toBe('week')
-    expect(grainForFrame('All time')).toBe('month')
-  })
-})
-
-describe('rollupCardio', () => {
-  const run = (date: string, duration: number, distance?: number) => ({ date, duration, distance })
-
-  it('sums a bucket and weights pace by distance', () => {
-    // A plain mean of the two paces (6 and 5 min/km) would say 5.5; the 20 km
-    // run weighs four times the 5 km one, so the honest figure is 130 / 25.
-    expect(rollupCardio([run('2026-03-02', 30, 5), run('2026-03-04', 100, 20)], 'month'))
-      .toEqual([{ key: '2026-03', sessions: 2, duration: 130, distance: 25, pace: 5.2 }])
-  })
-
-  it('counts a session without distance in the duration but not the pace', () => {
-    expect(rollupCardio([run('2026-03-02', 30, 5), run('2026-03-04', 45)], 'month'))
-      .toEqual([{ key: '2026-03', sessions: 2, duration: 75, distance: 5, pace: 6 }])
-  })
-
-  it('has no distance or pace when no session in the bucket carried one', () => {
-    expect(rollupCardio([run('2026-03-02', 30)], 'month'))
-      .toEqual([{ key: '2026-03', sessions: 1, duration: 30 }])
-  })
-
-  it('keeps an empty month in the middle as a zero bucket with no pace', () => {
-    const rows = rollupCardio([run('2025-11-10', 30, 5), run('2026-02-01', 30, 5)], 'month')
-    expect(rows.map(b => [b.key, b.sessions, b.duration, b.pace])).toEqual([
-      ['2025-11', 1, 30, 6],
-      ['2025-12', 0, 0, undefined],
-      ['2026-01', 0, 0, undefined],
-      ['2026-02', 1, 30, 6],
-    ])
-  })
-
-  it('buckets weeks by the same start day as weekKey, empty weeks included', () => {
-    // 2026-09-01 is a Tuesday and 2026-09-06 the Sunday of the same week; the
-    // 16th is two weeks on, so the week of the 7th sits empty between them.
-    const rows = rollupCardio([run('2026-09-01', 30), run('2026-09-06', 30), run('2026-09-16', 30)], 'week')
-    expect(rows.map(b => [b.key, b.sessions])).toEqual([
-      [weekKey('2026-09-01'), 2],
-      [weekKey('2026-09-09'), 0],
-      [weekKey('2026-09-16'), 1],
-    ])
-  })
-
-  it('takes the week start day, so Sunday-start weeks match the sport card', () => {
-    const rows = rollupCardio([run('2026-09-06', 30), run('2026-09-07', 30)], 'week', 'sunday')
-    expect(rows.map(b => [b.key, b.sessions])).toEqual([[weekKey('2026-09-06', 'sunday'), 2]])
-  })
-
-  it('rolls December into the next year', () => {
-    const rows = rollupCardio([run('2025-12-15', 30), run('2026-01-15', 30)], 'month')
-    expect(rows.map(b => b.key)).toEqual(['2025-12', '2026-01'])
-  })
-
-  it('returns nothing for no sessions', () => {
-    expect(rollupCardio([], 'month')).toEqual([])
-  })
-
-  it('weights average heart rate by minutes, over the sessions that carry both', () => {
-    // 30 min at 120 and 90 min at 160: a plain mean says 140, the minutes say
-    // (3600 + 14400) / 120 = 150. The third session has no heart rate and the
-    // fourth no duration, so neither moves the average — both are counted.
-    const rows = rollupCardio([
-      { date: '2026-03-02', duration: 30, avgHr: 120 },
-      { date: '2026-03-04', duration: 90, avgHr: 160 },
-      { date: '2026-03-05', duration: 45 },
-      { date: '2026-03-06', avgHr: 180 },
-    ], 'month')
-    expect(rows).toEqual([{ key: '2026-03', sessions: 4, duration: 165, avgHr: 150 }])
-  })
-})
-
-describe('hasLonePoint', () => {
-  const paced = (key: string) => ({ key, sessions: 1, duration: 30, distance: 5, pace: 6 })
-  const empty = (key: string) => ({ key, sessions: 0, duration: 0 })
-  const bare = (key: string) => ({ key, sessions: 1, duration: 30 })
-
-  it('is true for a paced bucket with a hole on both sides, at the edges too', () => {
-    const rows = [paced('2026-01'), empty('2026-02'), paced('2026-03'), empty('2026-04'), paced('2026-05')]
-    expect(rows.map((_, i) => hasLonePoint(rows, i, 'pace'))).toEqual([true, false, true, false, true])
-  })
-
-  it('is false for a paced bucket joined to a neighbour', () => {
-    const rows = [paced('2026-01'), paced('2026-02'), empty('2026-03')]
-    expect(rows.map((_, i) => hasLonePoint(rows, i, 'pace'))).toEqual([false, false, false])
-  })
-
-  it('treats a bucket of sessions without distance as a hole', () => {
-    const rows = [paced('2026-01'), bare('2026-02'), paced('2026-03')]
-    expect(rows.map((_, i) => hasLonePoint(rows, i, 'pace'))).toEqual([true, false, true])
-  })
-
-  it('is lone for a single paced bucket, and false with no buckets at all', () => {
-    expect(hasLonePoint([paced('2026-01')], 0, 'pace')).toBe(true)
-    expect(hasLonePoint([], 0, 'pace')).toBe(false)
   })
 })
 

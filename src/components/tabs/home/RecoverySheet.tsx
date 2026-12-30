@@ -7,7 +7,7 @@ import type { CheckInAnswers, SleepEntry } from '../../../types'
 import { CHECK_IN_ITEMS } from '../../../constants/readiness'
 import { BottomSheet, SheetHeader, CaptureLabel } from './BottomSheet'
 import { Icon } from '../../ui/Icon'
-import { Btn } from '../../ui/Button'
+import { ReadFailed } from '../../ui/ReadFailed'
 import { ReadinessGauge } from './ReadinessGauge'
 import ReadinessTrend from './ReadinessTrend'
 
@@ -278,12 +278,7 @@ export default function RecoverySheet({ view, failed, retry, onClose, onOpenProf
       <SheetHeader eyebrow="READINESS" onClose={onClose} className="mb-2" />
       {view
         ? <ReadinessSource view={view} onOpenProfile={onOpenProfile} />
-        : failed && (
-          <div className="mb-3 pb-2.5 border-b border-line">
-            <p className="text-xs leading-[1.4] text-ink-2">Readiness could not be read from the server.</p>
-            <Btn small onClick={retry} className="mt-2">Try again</Btn>
-          </div>
-        )}
+        : failed && <ReadFailed what="Readiness" onRetry={retry} className="mb-3 pb-2.5 border-b border-line" />}
       <div className="text-[10px] font-bold tracking-[0.12em] text-ink-3 mt-1">LOG</div>
       {view?.log.map(r => (
         <button key={r.step} onClick={() => setStep(r.step)} className={ROW}>

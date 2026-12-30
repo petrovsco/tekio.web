@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn } from '../../ui/Button'
 import { Icon } from '../../ui/Icon'
 import { useKeyboardInset, revealFocusedField } from '../../../hooks/useKeyboardInset'
 import { useScrimClose } from '../../../hooks/useScrimClose'
@@ -318,16 +317,6 @@ export function StepperCapture({
       </div>
       {recent}
       {note && <div className="text-[9px] text-ink-3 mt-1.5">{note}</div>}
-    </div>
-  )
-}
-
-/** Said in a sheet whose view could not be read, with a way to ask again. */
-export function SheetFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
-  return (
-    <div className="mt-1 mb-3">
-      <p className="text-xs leading-[1.4] text-ink-2">{what} could not be read from the server.</p>
-      <Btn small onClick={onRetry} className="mt-2">Try again</Btn>
     </div>
   )
 }

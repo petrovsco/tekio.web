@@ -5,7 +5,7 @@ import { useReadinessViewFor } from '../../../hooks/useReadinessView'
 import { GapMap, RAMP } from './GapMap'
 import { prefetchChunks, whileReloading } from '../../../lib/staleChunk'
 import { Icon } from '../../ui/Icon'
-import { Btn } from '../../ui/Button'
+import { ReadFailed } from '../../ui/ReadFailed'
 import { SyncLine } from './SyncLine'
 import { ReadinessGauge } from './ReadinessGauge'
 import type { FoldKind } from './FoldSheet'
@@ -69,12 +69,7 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
     return (
       <div className="text-ink">
         {header}
-        {failed && (
-          <div className="mt-6">
-            <p className="text-xs leading-[1.4] text-ink-2">Home could not be read from the server.</p>
-            <Btn small onClick={retry} className="mt-2">Try again</Btn>
-          </div>
-        )}
+        {failed && <ReadFailed what="Home" onRetry={retry} className="mt-6" />}
       </div>
     )
   }
