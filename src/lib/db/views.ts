@@ -1,4 +1,4 @@
-import type { AdaptationsView, HomeView, ReadinessView } from '@tekio/core'
+import type { AdaptationsView, HomeView, MuscleView, QualityView, ReadinessView, WholeBodyQuality } from '@tekio/core'
 import { api, body } from '../api'
 
 // What Home prints, computed by the API (RFC 0118 step 1): the same answer the
@@ -21,3 +21,11 @@ export const loadAdaptationsView = (date: string): Promise<AdaptationsView> =>
 // the week start from the profile, so only the day is sent.
 export const loadReadinessView = (date: string): Promise<ReadinessView> =>
   body(api.GET('/api/view/readiness', { params: { query: { date } } })) as Promise<ReadinessView>
+
+// Home's two drill-in sheets (RFC 0118): one muscle, by the name the map uses,
+// and the sessions behind one whole-body tile.
+export const loadMuscleView = (muscle: string, date: string): Promise<MuscleView> =>
+  body(api.GET('/api/view/muscle', { params: { query: { date, muscle } } })) as Promise<MuscleView>
+
+export const loadQualityView = (quality: WholeBodyQuality, date: string): Promise<QualityView> =>
+  body(api.GET('/api/view/quality', { params: { query: { date, quality } } })) as Promise<QualityView>
