@@ -1,4 +1,4 @@
-import type { AdaptationsView, HomeView } from '@tekio/core'
+import type { AdaptationsView, HomeView, ReadinessView } from '@tekio/core'
 import { api, body } from '../api'
 
 // What Home prints, computed by the API (RFC 0118 step 1): the same answer the
@@ -15,3 +15,9 @@ export const loadHomeView = (date: string, lastNight: string): Promise<HomeView>
 // switching the quality asks nothing more.
 export const loadAdaptationsView = (date: string): Promise<AdaptationsView> =>
   body(api.GET('/api/view/adaptations', { params: { query: { date } } })) as Promise<AdaptationsView>
+
+// What the readiness sheet prints (RFC 0118 step 3): the reading on the
+// person's normal, the chart and the list of what can be logged. The API reads
+// the week start from the profile, so only the day is sent.
+export const loadReadinessView = (date: string): Promise<ReadinessView> =>
+  body(api.GET('/api/view/readiness', { params: { query: { date } } })) as Promise<ReadinessView>

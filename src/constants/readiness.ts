@@ -3,16 +3,9 @@ import type { ReadinessMethod } from '@tekio/core'
 // The words for each readiness method (RFC 0092), shared by Profile, the
 // readiness sheet and Home so a method is called the same thing everywhere.
 
-/** The method's name, as a label: in @tekio/core, because Home's card prints
- *  it on every client. */
-export { METHOD_LABEL } from '@tekio/core'
-
-/** The method's name inside a sentence. */
-export const METHOD_NAME: Record<ReadinessMethod, string> = {
-  overnight_hrv: 'overnight HRV',
-  morning_hrv: 'morning HRV',
-  check_in: 'check-in',
-}
+/** The method's name, as a label and inside a sentence: in @tekio/core,
+ *  because Home's card and the readiness sheet print them on every client. */
+export { METHOD_LABEL, METHOD_NAME } from '@tekio/core'
 
 /** What the method asks of a person, and how certain it is — Profile's rows.
  * The order of certainty is the 0085 ranking (tekio.rfcs/grounding/0085-readiness-inputs.md). */
