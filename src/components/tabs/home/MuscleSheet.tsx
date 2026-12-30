@@ -2,50 +2,28 @@ import { useEffect, useMemo, useState } from 'react'
 import type { LiftSet } from '../../../types'
 import { useAppStore } from '../../../store/app'
 import {
-  muscleSources, type MuscleSource, type MuscleDimension, type MuscleStanding, type MuscleView, type MuscleWeek,
-  today, isTimedSet, normaliseExerciseName as norm, resolveExerciseName,
+  type MuscleDimension, type MuscleStanding, type MuscleView, type MuscleWeek,
+  today, isTimedSet, normaliseExerciseName as norm,
 } from '@tekio/core'
 import { useSheetView } from '../../../hooks/useSheetView'
+import { useLiftNames, useMuscleLifts } from '../../../hooks/useWeightsView'
 import { loadMuscleView } from '../../../lib/db/views'
-import { fmtSets, fmtDate } from '../../../lib/utils'
 import { BottomSheet, SheetHeader } from './BottomSheet'
 import { ReadFailed } from '../../ui/ReadFailed'
 import { Icon } from '../../ui/Icon'
 import { RAMP } from './GapMap'
-import {
-  EXERCISE_CATALOGUE, CATALOGUE_ALIASES, catalogueEntryFor, linksFor, isTimedName, MOVEMENT_PATTERNS, type PatternKey,
-} from '@tekio/core/catalogue'
+import type { LiftName, PatternKey } from '@tekio/core/catalogue'
 import { MovementQuestion } from '../weights/MovementQuestion'
 
 // The muscle drill-in (T2, roadmap 018 unit 3): what a tap on the map reveals.
 // Logging goes through an exercise on purpose — sets classify into adaptations
 // by rep range, so a bare set count would write data no read can use.
 
-/** "today", "yesterday", or "last 8 Oct" — when an exercise was last logged. */
-const lastLogged = (date: string): string => {
-  const when = fmtDate(date, { midSentence: true })
-  return /^\d/.test(when) ? `last ${when}` : when
-}
-
 const FOOT_BTN = 'w-full min-h-[48px] rounded-[3px] text-[14px] font-bold cursor-pointer disabled:opacity-45'
 const FOOT_BTN_SOLID = `${FOOT_BTN} border border-ink bg-ink text-white`
 const FOOT_BTN_OUTLINE = `${FOOT_BTN} border border-ink bg-white text-ink`
 /** How long "N sets saved · Undo" stays up after a save. */
 const SAVED_NOTE_MS = 6000
-
-const fmtKg = (w: number): string => (w === 0 ? 'BW' : `${fmtSets(w)} kg`)
-
-/** "3×8 @ 24 kg" for a uniform scheme, "3×45 s @ BW" for holds (RFC 0107);
- *  falls back to count + last set. */
-function schemeLabel(sets: LiftSet[]): string {
-  if (sets.length === 0) return '—'
-  const [first] = sets
-  const count = (s: LiftSet) => (isTimedSet(s) ? `${s.seconds} s` : `${s.reps}`)
-  const uniform = sets.every(s => count(s) === count(first) && s.weight === first.weight)
-  if (uniform) return `${sets.length}×${count(first)} @ ${fmtKg(first.weight)}`
-  const last = sets[sets.length - 1]
-  return `${sets.length} sets · last ${count(last)} @ ${fmtKg(last.weight)}`
-}
 
 /** A first set to step from: eight reps, or a 30 s hold, at bodyweight. */
 const startRow = (timed: boolean): LiftSet => (timed ? { reps: 1, seconds: 30, weight: 0 } : { reps: 8, weight: 0 })
@@ -55,28 +33,35 @@ interface MuscleSheetProps {
   onClose: () => void
 }
 
-/** Does this muscle appear in a link set? Link sets are keyed by leaf name. */
-const feedsIn = (links: Record<string, unknown>, muscle: string) => links[muscle] !== undefined
+/** A row of the exercise list; no `sets` to start from when it was never
+ *  logged, or does not count for the muscle. */
+interface Choice {
+  name: string
+  line: string
+  today: boolean
+  timed: boolean
+  sets: LiftSet[]
+}
+
+/** Lifts a search finds beside the muscle's own: the ones logged and the
+ *  catalogue's. One that is only on file still gets the movement question. */
+const searchable = (l: LiftName) => l.from === 'log' || l.from === 'catalogue'
 
 export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
-  const weights = useAppStore(s => s.weights)
-  const exerciseMuscles = useAppStore(s => s.exerciseMuscles)
   const addWeightEntry = useAppStore(s => s.addWeightEntry)
-  const exerciseAliases = useAppStore(s => s.exerciseAliases)
 
-  // What the sheet prints, from the API (RFC 0118). Which lifts can be logged
-  // for the muscle, below, is the log flow's own.
+  // What the sheet prints, from the API (RFC 0118): the read, and the lifts
+  // that can be logged for the muscle, asked for together so the list is there
+  // by the time it is opened.
   const { view, failed, retry } = useSheetView('muscle', muscle, today(), loadMuscleView)
-  const sources = useMemo(
-    () => muscleSources(weights, exerciseMuscles, muscle),
-    [weights, exerciseMuscles, muscle],
-  )
+  const lifts = useMuscleLifts(muscle, today())
+  const { names, failed: namesFailed, retry: retryNames } = useLiftNames(today())
 
   // The sheet in steps (RFC 0100): the read, then which exercise, then its
   // sets. A save lands back on the exercise list, ready for the next one.
   const [step, setStep] = useState<'read' | 'pick' | 'sets'>('read')
-  // The picked exercise travels by name, not index — saving re-ranks sources.
-  const [pickedName, setPickedName] = useState<string | null>(null)
+  // The picked exercise travels by name, not index — saving re-ranks the list.
+  const [picked, setPicked] = useState<{ name: string; fromLast: boolean } | null>(null)
   const [rows, setRows] = useState<LiftSet[]>([])
   // Whether the picked lift is a hold, counted in seconds (RFC 0107).
   const [timed, setTimedState] = useState(false)
@@ -96,67 +81,48 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
     return () => window.clearTimeout(t)
   }, [saved])
 
-  // Every exercise that can feed this muscle: the ones logged, most recent
-  // first, then the linked ones never logged, primary movers first, then the
-  // catalogue's lifts for it (RFC 0074) the same way.
-  const choices = useMemo(() => {
-    const logged = sources.map(s => ({ exercise: s.exercise, source: s as MuscleSource | null, feeds: true }))
-    const seen = new Set(logged.map(c => norm(c.exercise)))
-    const fresh = (name: string) => !seen.has(norm(name)) && !!seen.add(norm(name))
-    const linked = exerciseMuscles
-      .filter(l => l.group === muscle && l.contribution === 'stimulus')
-      .sort((a, b) => a.level - b.level || a.exercise.localeCompare(b.exercise))
-      .filter(l => fresh(l.exercise))
-      .map(l => ({ exercise: l.exercise, source: null, feeds: true }))
-    const catalogue = EXERCISE_CATALOGUE
-      .map(e => ({ name: e.name, level: (linksFor(e) as Record<string, number>)[muscle] }))
-      .filter(e => e.level !== undefined)
-      .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
-      .filter(e => fresh(e.name))
-      .map(e => ({ exercise: e.name, source: null, feeds: true }))
-    return [...logged, ...linked, ...catalogue]
-  }, [sources, exerciseMuscles, muscle])
-
-  // Search covers the whole catalogue and everything on file, by name or by
-  // any of its spellings; a match that does not train this muscle says so.
-  const aliases = useMemo(() => [...exerciseAliases, ...CATALOGUE_ALIASES], [exerciseAliases])
-  const ownNames = useMemo(() => [...new Set(weights.map(w => w.exercise))], [weights])
+  // Every exercise that can feed this muscle, as the API orders them. Search
+  // covers the whole catalogue and everything logged, by name or by any of its
+  // spellings; a match that does not train this muscle says so.
+  const choices = lifts.view?.lifts
   const q = norm(query)
-  const shown = useMemo(() => {
+  const shown = useMemo((): Choice[] => {
+    if (!choices) return []
     if (!q) return choices
-    const spellings = new Map<string, string[]>()
-    for (const a of aliases) spellings.set(norm(a.canonicalName), [...(spellings.get(norm(a.canonicalName)) ?? []), norm(a.alias)])
+    const spellings = new Map(names?.lifts.map(l => [norm(l.name), l.spellings.map(norm)]))
     const hit = (name: string) => norm(name).includes(q) || (spellings.get(norm(name)) ?? []).some(sp => sp.includes(q))
-    const seen = new Set(choices.map(c => norm(c.exercise)))
-    const others = [...ownNames, ...EXERCISE_CATALOGUE.map(e => e.name)]
-      .filter(n => !seen.has(norm(n)) && !!seen.add(norm(n)))
-      .sort((a, b) => a.localeCompare(b))
-      .map(n => ({ exercise: n, source: null, feeds: false }))
-    return [...choices, ...others].filter(c => hit(c.exercise))
-  }, [q, choices, aliases, ownNames])
-  // A typed name nothing knows: on file, an alias, or in the catalogue.
-  const known = (name: string) => !!resolveExerciseName(name, ownNames, aliases) || !!catalogueEntryFor(name)
-  const newName = q && !known(query) ? query.trim() : null
+    const own = new Set(choices.map(c => norm(c.name)))
+    const others = (names?.lifts ?? [])
+      .filter(l => searchable(l) && !own.has(norm(l.name)))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(l => ({ name: l.name, line: `does not count for ${muscle}`, today: false, timed: l.timed, sets: [] }))
+    return [...choices, ...others].filter(c => hit(c.name))
+  }, [q, choices, names, muscle])
+  // A typed name nothing knows, once there is a list to know it by.
+  const unknown = (name: string) => {
+    const lift = names?.find(name)
+    return !!names && (!lift || lift.from === 'file' || lift.from === 'named')
+  }
+  const newName = q && unknown(query) ? query.trim() : null
 
-  const pick = (exercise: string, source: MuscleSource | null) => {
-    setPickedName(exercise)
+  const pick = (c: Pick<Choice, 'name' | 'timed' | 'sets'>) => {
+    setPicked({ name: c.name, fromLast: c.sets.length > 0 })
     setPattern(null)
     // Prefilled from last time; an exercise never logged starts at one
     // bodyweight set for the stepper to move.
-    const hold = isTimedName(exercise) || !!source?.lastSets.some(isTimedSet)
-    setTimedState(hold)
-    setRows(source ? source.lastSets.map(r => ({ ...r })) : [startRow(hold)])
+    setTimedState(c.timed)
+    setRows(c.sets.length ? c.sets.map(r => ({ ...r })) : [startRow(c.timed)])
     setStep('sets')
   }
   const editRow = (i: number, patch: Partial<LiftSet>) =>
     setRows(rs => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const save = async () => {
-    if (!pickedName || rows.length === 0 || saving) return
+    if (!picked || rows.length === 0 || saving) return
     setSaving(true)
     try {
-      const entry = await addWeightEntry({ date: today(), exercise: pickedName, sets: rows }, pattern ?? undefined)
-      setSaved({ id: entry.id, exercise: pickedName, count: rows.length })
-      setPickedName(null)
+      const entry = await addWeightEntry({ date: today(), exercise: picked.name, sets: rows }, pattern ?? undefined)
+      setSaved({ id: entry.id, exercise: picked.name, count: rows.length })
+      setPicked(null)
       setQuery('')
       setStep('pick')
     } finally {
@@ -189,14 +155,13 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
   )
 
   if (step === 'pick') {
-    const loggedToday = (c: { source: MuscleSource | null }) => c.source?.lastDate === today()
     return (
       <BottomSheet
         onClose={onClose}
         label={`Log sets for ${muscle}`}
         footer={<>{savedNote}<button onClick={() => setStep('read')} className={FOOT_BTN_OUTLINE}>Done</button></>}
       >
-        {stepHeader(saved || choices.some(loggedToday) ? `ADD ANOTHER FOR ${muscle.toUpperCase()}` : `LOG SETS FOR ${muscle.toUpperCase()}`, () => setStep('read'))}
+        {stepHeader(saved || choices?.some(c => c.today) ? `ADD ANOTHER FOR ${muscle.toUpperCase()}` : `LOG SETS FOR ${muscle.toUpperCase()}`, () => setStep('read'))}
         <label className="flex items-center gap-2 min-h-[44px] mt-1 mb-1.5 px-2.5 border border-ink rounded-[3px]">
           <Icon name="search" size={14} className="text-ink-3 shrink-0" />
           <input
@@ -209,29 +174,27 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
         </label>
         {shown.map(c => (
           <button
-            key={c.exercise}
-            onClick={() => pick(c.exercise, c.source)}
+            key={c.name}
+            onClick={() => pick(c)}
             className="w-full flex items-center gap-2 min-h-[52px] border-b border-line text-left cursor-pointer"
           >
             <span className="grow min-w-0">
-              <span className="block text-[14px] font-bold truncate">{c.exercise}</span>
-              <span className="block text-[11px] text-ink-2">
-                {c.source
-                  ? `${lastLogged(c.source.lastDate)} · ${schemeLabel(c.source.lastSets)}`
-                  : c.feeds ? 'not logged yet' : `does not count for ${muscle}`}
-              </span>
+              <span className="block text-[14px] font-bold truncate">{c.name}</span>
+              <span className="block text-[11px] text-ink-2">{c.line}</span>
             </span>
-            {loggedToday(c)
+            {c.today
               ? <span className="text-[10px] font-bold tracking-[0.08em] text-signal shrink-0">TODAY ✓</span>
               : <Icon name="arrowRight" size={14} className="text-ink-3 shrink-0" />}
           </button>
         ))}
-        {shown.length === 0 && !newName && (
+        {lifts.failed && <ReadFailed what={`The exercises for ${muscle}`} onRetry={lifts.retry} className="py-3" />}
+        {q && namesFailed && <ReadFailed what="The exercise list" onRetry={retryNames} className="py-3" />}
+        {choices && (!q || names) && shown.length === 0 && !newName && (
           <div className="py-3 text-[12px] text-ink-2 text-pretty">Nothing in your log feeds {muscle} yet.</div>
         )}
         {newName && (
           <button
-            onClick={() => pick(newName, null)}
+            onClick={() => pick({ name: newName, timed: !!names?.find(newName)?.timed, sets: [] })}
             className="w-full flex items-center gap-2 min-h-[52px] mt-2 px-2.5 border border-ink rounded-[3px] text-[13px] font-semibold text-left cursor-pointer"
           >
             <Icon name="plus" size={14} className="shrink-0" />
@@ -242,28 +205,29 @@ export default function MuscleSheet({ muscle, onClose }: MuscleSheetProps) {
     )
   }
 
-  if (step === 'sets' && pickedName) {
+  if (step === 'sets' && picked) {
+    const movement = names?.movements.flatMap(a => a.choices).find(c => c.pattern === pattern)
     return (
       <BottomSheet
         onClose={onClose}
-        label={`${pickedName} sets`}
+        label={`${picked.name} sets`}
         footer={
           <button onClick={save} disabled={saving || rows.length === 0} className={FOOT_BTN_SOLID}>
             {saving ? 'Saving…' : `Save ${rows.length} ${rows.length === 1 ? 'set' : 'sets'}`}
           </button>
         }
       >
-        {stepHeader(pickedName.toUpperCase(), () => setStep('pick'))}
-        {!known(pickedName) && (
+        {stepHeader(picked.name.toUpperCase(), () => setStep('pick'))}
+        {names && unknown(picked.name) && (
           <div className="mb-2">
-            <MovementQuestion value={pattern} onChange={setPattern} thumb timed={timed} onTimed={setTimed} />
-            {pattern && !feedsIn(MOVEMENT_PATTERNS[pattern].links, muscle) && (
+            <MovementQuestion areas={names.movements} value={pattern} onChange={setPattern} thumb timed={timed} onTimed={setTimed} />
+            {movement && !movement.muscles.some(m => m === muscle) && (
               <div className="mt-1 text-[11px] text-ink-2">That movement does not count for {muscle}.</div>
             )}
           </div>
         )}
         <div className="text-[11px] text-ink-3 mb-1">
-          {sources.some(s => s.exercise === pickedName) ? 'From last time. Step the numbers to today’s.' : 'Step the numbers to what you did.'}
+          {picked.fromLast ? 'From last time. Step the numbers to today’s.' : 'Step the numbers to what you did.'}
         </div>
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-[34px_1fr_1fr_36px] gap-2 items-center min-h-[52px] border-b border-line">

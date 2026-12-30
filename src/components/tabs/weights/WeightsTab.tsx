@@ -2,12 +2,13 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { XAxis, YAxis, Tooltip, Line } from 'recharts'
 import { useAppStore } from '../../../store/app'
 import {
-  today, toSetStr, toLiftSet, parseSets, muscleStates, muscleStimulus, muscleWindow, setsProblem, liftSetProblem, rowFilled, fmtSet,
-  isTimedSet, type SetStr, normaliseExerciseName, resolveExerciseName,
+  today, toSetStr, toLiftSet, parseSets, setsProblem, liftSetProblem, rowFilled, fmtSet,
+  isTimedSet, type LiftRun, type SetStr, normaliseExerciseName,
 } from '@tekio/core'
+import { isSetPR, uniqSorted, fmtDate } from '../../../lib/utils'
 import {
-  bestOneRM, isSetPR, weightsPickerNames, uniqSorted, fmtDate,
-} from '../../../lib/utils'
+  useFinishView, useLiftNames, useLiftView, useOneRepMax, useWeightsView,
+} from '../../../hooks/useWeightsView'
 import { Card, SecTitle } from '../../ui/Card'
 import { Inp, SelEl, FIELD_LABEL } from '../../ui/Input'
 import { Btn, RowActions, YesNo, ACT_CHIP } from '../../ui/Button'
@@ -21,21 +22,24 @@ import { Icon } from '../../ui/Icon'
 import { Modal } from '../../ui/Modal'
 import { CHART, CHART_LINE, CHART_AXIS, CHART_TOOLTIP, hoverDot } from '../../ui/chart'
 import { ChartFrame } from '../../ui/ChartFrame'
+import { ReadFailed } from '../../ui/ReadFailed'
 import type { PlannedExercise, LiftSet } from '../../../types'
-import { CATALOGUE_ALIASES, CATALOGUE_NAMES, catalogueEntryFor, isTimedName, type PatternKey } from '@tekio/core/catalogue'
+import type { LiftFill, PatternKey } from '@tekio/core/catalogue'
 import { MovementQuestion } from './MovementQuestion'
 import { FinishMaps } from './FinishMaps'
-import { qualityMix } from '../../../lib/muscleChanges'
 import { PlanCard } from './PlanCard'
 import { PlanSheet } from './PlanSheet'
 import { FromPlanStrip } from '../../ui/PlannedCard'
-import { fillOptions, type FillOption } from '../../../lib/fillFrom'
-import { groupRuns, groupName } from '../../../lib/supersets'
+import { groupName } from '../../../lib/supersets'
 import { readDraft, writeDraft, emptyLift, liftTouched, addLift, type DraftLift, type LogDraft } from '../../../lib/logDraft'
+
+const LIST_ON_ITS_WAY = 'The exercise list is still on its way. Try again in a moment.'
 
 const sameSet = (a: LiftSet, b: LiftSet) => a.weight === b.weight && a.reps === b.reps && a.seconds === b.seconds
 
 const planSets = (p: PlannedExercise): SetStr[] => (p.targets.length ? toSetStr(p.targets) : [{ weight: '', reps: '' }])
+
+const runDate = (r: LiftRun): string => r.date
 
 /** A lift on its way to the log, with what the first write needs from the
  *  form: the day, and the movement named for a lift nothing knows. */
@@ -69,10 +73,6 @@ export function WeightsTab() {
   const [ask, setAsk] = useState<{ key: string; state: 'asking' | 'toFailure' | 'submax' } | null>(null)
 
   const weights = useAppStore(s => s.weights)
-  const exerciseMuscles = useAppStore(s => s.exerciseMuscles)
-  const exerciseAliases = useAppStore(s => s.exerciseAliases)
-  const exerciseAdaptations = useAppStore(s => s.exerciseAdaptations)
-  const muscleGroups = useAppStore(s => s.muscleGroups)
   const addWeightEntry = useAppStore(s => s.addWeightEntry)
   const removeWeightEntry = useAppStore(s => s.removeWeightEntry)
   const editWeightEntry = useAppStore(s => s.editWeightEntry)
@@ -87,44 +87,38 @@ export function WeightsTab() {
   // The plan sheet (RFC 0098): `plan` absent writes a new plan.
   const [planSheet, setPlanSheet] = useState<{ plan?: PlannedExercise; date?: string } | null>(null)
 
+  // What the tab prints (RFC 0118): the log, the lifts a picker offers, and
+  // below, the lift on the form.
+  const { view: logView, failed: logFailed, retry: retryLog } = useWeightsView(today())
+  const { names, failed: namesFailed, retry: retryNames } = useLiftNames(today())
+
   // This component holds the log form's state as well as the history read, so
   // every keystroke re-renders it. Everything derived from `weights` is memoised
   // on `weights` so a keystroke recomputes none of it (roadmap 048 B7).
   const exercises = useMemo(() => uniqSorted(weights.map(d => d.exercise)), [weights])
-  const pickerNames = useMemo(() => weightsPickerNames(weights, exerciseMuscles), [weights, exerciseMuscles])
-  // RFC 0074: the catalogue's lifts are offered after the ones already on
-  // file, so an empty field still opens on what this user actually trains.
-  const suggestions = useMemo(() => {
-    const own = new Set(pickerNames.map(normaliseExerciseName))
-    return [...pickerNames, ...CATALOGUE_NAMES.filter(n => !own.has(normaliseExerciseName(n))).sort()]
-  }, [pickerNames])
-  const aliases = useMemo(() => [...exerciseAliases, ...CATALOGUE_ALIASES], [exerciseAliases])
-  // The lift being logged is not its own "last": its ticked sets are already in
-  // the log (RFC 0106).
-  const pastWeights = useMemo(() => (lift.entryId ? weights.filter(w => w.id !== lift.entryId) : weights), [weights, lift.entryId])
+  const entryById = useMemo(() => new Map(weights.map(w => [w.id, w])), [weights])
 
-  // Whether a name is a hold, logged in seconds (RFC 0107): the catalogue's
-  // holds are; any other name the app knows is what it was last logged or
-  // planned as. `null` for a name nothing knows: its lift's own answer decides.
-  const timedOf = (n: string): boolean | null => {
-    if (!n.trim()) return null
-    if (isTimedName(n)) return true
-    const known = resolveExerciseName(n, pickerNames, aliases)
-    const name = normaliseExerciseName(known ?? n)
-    const last = weights
-      .filter(w => normaliseExerciseName(w.exercise) === name)
-      .reduce<typeof weights[number] | undefined>((a, w) => (!a || w.date > a.date ? w : a), undefined)
-    if (last) return last.sets.some(isTimedSet)
-    const plan = plans.find(p => normaliseExerciseName(p.exercise) === name && p.targets.length > 0)
-    if (plan) return plan.targets.some(isTimedSet)
-    return known || catalogueEntryFor(n) ? false : null
-  }
-  const timedLift = (l: DraftLift): boolean => timedOf(l.ex) ?? l.timed ?? false
+  // Whether a name is a hold, logged in seconds (RFC 0107), as the API's list
+  // says. `null` for a name nothing knows: its lift's own answer decides.
+  const timedOf = (n: string): boolean | null => names?.find(n)?.timed ?? null
+  // Until the list is here, the lift's last entry stands in for it.
+  const knownTimed = (l: DraftLift): boolean | undefined => timedOf(l.ex) ?? l.timed
+    ?? weights.find(w => w.exercise.toLowerCase() === l.ex.trim().toLowerCase())?.sets.some(isTimedSet)
+  const timedLift = (l: DraftLift): boolean => knownTimed(l) ?? false
   const timed = timedLift(lift)
+  /** A lift is written only once it is known to be counted in reps or seconds. */
+  const unsettled = (l: DraftLift) => !names && l.ex.trim() !== '' && knownTimed(l) === undefined
 
-  // The sessions this lift can be filled from (RFC 0117), the last one first,
-  // and the one the strip under the name quotes.
-  const fills = useMemo(() => fillOptions(pastWeights, ex, timed, exerciseAdaptations), [pastWeights, ex, timed, exerciseAdaptations])
+  // The lift on the form: the sessions it can be filled from (RFC 0117), the
+  // last one first, and the one the strip under the name quotes. The lift being
+  // logged is not its own "last": its ticked sets are already in the log.
+  const name = ex.trim()
+  const hasPast = useMemo(
+    () => name !== '' && weights.some(w => w.id !== lift.entryId && w.exercise.toLowerCase() === name.toLowerCase()),
+    [weights, name, lift.entryId],
+  )
+  const formLift = useLiftView('form', hasPast ? name : null, today(), lift.entryId)
+  const fills = formLift.view?.fills ?? []
   const quoted = fills.find(f => f.from === lift.from) ?? fills[0]
 
   // The movement question (RFC 0074) is for a name nothing knows. Its answer
@@ -134,11 +128,10 @@ export function WeightsTab() {
   // complete is not a new lift; the question waits until nothing matches or
   // the sets are being entered.
   const nameKey = normaliseExerciseName(ex)
-  const stillTyping = suggestions.some(n => normaliseExerciseName(n).includes(nameKey))
-    || aliases.some(a => normaliseExerciseName(a.alias).includes(nameKey))
+  const stillTyping = !!names && (names.suggestions.some(n => normaliseExerciseName(n).includes(nameKey))
+    || names.aliases.some(a => normaliseExerciseName(a.alias).includes(nameKey)))
   const unknownName = nameKey !== ''
-    && !resolveExerciseName(ex, pickerNames, aliases)
-    && !catalogueEntryFor(ex)
+    && !!names && (names.find(ex)?.from ?? 'named') === 'named'
     && (!stillTyping || sets.some(s => s.weight !== '' || s.reps !== ''))
   const [movement, setMovement] = useState<{ key: string; pattern: PatternKey | null } | null>(null)
   const pattern = unknownName && movement?.key === nameKey ? movement.pattern : null
@@ -147,36 +140,37 @@ export function WeightsTab() {
   // neither a personal best nor a 1RM input.
   const typedSets = useMemo(() => parseSets(sets, revealed, timed).filter(s => !liftSetProblem(s)), [sets, revealed, timed])
 
-  // What the typed sets could support if asked — computed, but not shown until
-  // it is. `null` when no set is inside the grounded rep window.
-  const oneRmCandidate = bestOneRM(typedSets)
+  // Whether the typed sets could support a one-rep max if asked: the API says
+  // the most reps it is stated from, and works it out once it is asked.
+  const oneRmOffered = typedSets.some(s =>
+    !isTimedSet(s) && s.weight > 0 && s.reps <= (logView?.oneRepMax.upToReps ?? 0))
 
   // A personal best is measured, never estimated: the first typed set that
-  // nothing already logged for this exercise matched at its reps and its load.
-  const exHistory = useMemo(
-    () => ex.trim()
-      ? weights
-          .filter(d => d.id !== lift.entryId && d.exercise.toLowerCase() === ex.trim().toLowerCase())
-          .flatMap(d => d.sets)
-      : [],
-    [weights, ex, lift.entryId],
-  )
-  const prSet = typedSets.find(s => isSetPR(s, exHistory)) ?? null
+  // none of this exercise's best sets matched at its reps and its load.
+  const bests = hasPast ? formLift.view?.bests : []
+  const prSet = (bests && typedSets.find(s => isSetPR(s, bests))) ?? null
 
   const askKey = `${ex.trim().toLowerCase()}|${typedSets.map(fmtSet).join(',')}`
   const maxAsk = ask?.key === askKey ? ask.state : 'idle'
   const answer = (state: 'asking' | 'toFailure' | 'submax') => () => setAsk({ key: askKey, state })
+  const oneRm = useOneRepMax(oneRmOffered && maxAsk === 'toFailure' ? typedSets : null)
 
   const handleSelectEx = (n: string) => {
     setEx(n); setSelEx(n)
-    const last = fillOptions(pastWeights, n, timedOf(n) ?? false, exerciseAdaptations)[0]
-    if (last) fillWith(last)
-    else { setSets([{ weight: '', reps: '' }]); setRevealed(1) }
+    setSets([{ weight: '', reps: '' }]); setRevealed(1)
+    setToFill(lift.id)
   }
 
   /** Fills the form's sets from a past session. */
-  const fillWith = (f: FillOption) =>
-    patchLift(l => ({ ...l, sets: toSetStr(f.entry.sets), revealed: f.entry.sets.length, from: f.from }))
+  const fillWith = (f: LiftFill) =>
+    patchLift(l => ({ ...l, sets: toSetStr(f.sets), revealed: f.sets.length, from: f.from }))
+  // A picked lift starts from its last session, once the API has said which
+  // that is, unless something was typed meanwhile.
+  const [toFill, setToFill] = useState<string | null>(null)
+  if (toFill === lift.id && formLift.view && formLift.fresh) {
+    setToFill(null)
+    if (fills.length > 0 && sets.every(s => s.weight === '' && s.reps === '')) fillWith(fills[0])
+  }
   /** The plan's own targets again, after a past session was tried. */
   const fillFromPlan = (p: PlannedExercise) =>
     patchLift(l => ({ ...l, sets: planSets(p), revealed: p.targets.length || 1, from: undefined }))
@@ -327,6 +321,7 @@ export function WeightsTab() {
     const on = !savedOf(lift)[i]
     if (on) {
       if (!ex.trim()) { setToast('Pick an exercise first.'); return }
+      if (unsettled(lift)) { setToast(LIST_ON_ITS_WAY); return }
       if (!rowFilled(s, timed)) { setToast(`Enter ${timed ? 'seconds' : 'weight and reps'} for set ${i + 1} first.`); return }
       const problem = liftSetProblem(toLiftSet(s, timed))
       if (problem) { setToast(problem); return }
@@ -359,29 +354,20 @@ export function WeightsTab() {
   const doneGroup = groupOf(lift)
   const doneAsked = doneGroup.some(y => y.id === askDone) && doneGroup.every(y => allTicked(y)) && !busy
   // Home's muscle read without this lift (or superset) and with it as the form
-  // holds it (RFC 0115). The form, not the log, is the "after": the last
-  // tick's write may still be on its way.
-  const finishRead = useMemo(() => {
-    if (!doneAsked) return null
-    const ids = new Set(doneGroup.map(l => l.entryId).filter(Boolean))
-    const rest = weights.filter(w => !ids.has(w.id))
-    const mine = doneGroup.map(l => ({
-      id: l.id, date, exercise: l.ex.trim(), sets: parseSets(l.sets, l.revealed, timedLift(l)),
-    }))
-    const day = today()
-    const all = [...rest, ...mine]
-    const win = muscleWindow(day)
-    const inWindow = all.filter(w => w.date >= win.from && w.date <= win.to)
-    const count = (ws: typeof all) => ws.reduce((n, w) => n + w.sets.length, 0)
-    return {
-      before: muscleStates(rest, exerciseMuscles, muscleGroups, day),
-      after: muscleStates(all, exerciseMuscles, muscleGroups, day),
-      // Which quality the rep bands mostly trained: this entry, and the window.
-      entryMix: qualityMix(muscleStimulus(mine, exerciseMuscles, { from: '0000-01-01', to: '9999-12-31' }).sets, count(mine)),
-      windowMix: qualityMix(muscleStimulus(inWindow, exerciseMuscles, win).sets, count(inWindow)),
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once when the question opens
-  }, [doneAsked, askDone])
+  // holds it (RFC 0115). The form, not the log, is the "after": the last tick's
+  // write may still be on its way. It is asked for when one set is left to
+  // tick, so the dialog opens with it, and only once each lift has its entry,
+  // which the form's sets then take the place of.
+  const groupRows = doneGroup.flatMap(l => l.sets.slice(0, l.revealed).map((s, i) => ({ l, s, on: !!savedOf(l)[i] })))
+  const left = groupRows.filter(r => !r.on)
+  const oneLeft = left.length === 1 && rowFilled(left[0].s, timedLift(left[0].l))
+    && !liftSetProblem(toLiftSet(left[0].s, timedLift(left[0].l)))
+  const finish = useFinishView(
+    (doneAsked || oneLeft) && doneGroup.every(entryOf)
+      ? doneGroup.map(l => ({ id: l.entryId, date, exercise: l.ex.trim(), sets: parseSets(l.sets, l.revealed, timedLift(l)) }))
+      : null,
+    today(),
+  )
 
   // The lift whose × was tapped, waiting on the answer.
   const [askDrop, setAskDrop] = useState<string | null>(null)
@@ -422,6 +408,7 @@ export function WeightsTab() {
       setToast(ex.trim() ? `Add at least one set with ${timed ? 'seconds' : 'weight and reps'}.` : 'Pick an exercise first.')
       return
     }
+    if (pending.some(unsettled)) { setToast(LIST_ON_ITS_WAY); return }
     for (const l of pending) {
       const problem = setsProblem(l.sets, l.revealed, timedLift(l))
       if (problem && mode !== 'ticked') { setToast(lifts.length > 1 ? `${l.ex.trim()}: ${problem}` : problem); return }
@@ -478,7 +465,7 @@ export function WeightsTab() {
   // Another session can be picked only until the first set is in the log, and
   // only when there is more than one thing to fill from.
   const canRefill = !entryOf(lift) && !savedOf(lift).some(Boolean)
-    && (fromPlan ? fills.length > 0 : new Set(fills.map(f => f.entry.id)).size > 1)
+    && (fromPlan ? fills.length > 0 : new Set(fills.map(f => f.id)).size > 1)
   const ticked = savedOf(lift).filter(Boolean).length
   /** Remove: any lift can leave the form from its chip, after a question.
    *  Its ticked sets stay in the log, as Finish with Only ticked keeps them;
@@ -505,7 +492,7 @@ export function WeightsTab() {
     revealed: p.targets.length || 1,
     planId: p.id,
     ...(inGroup && p.supersetId ? { supersetId: p.supersetId } : {}),
-    ...(p.targets.some(isTimedSet) ? { timed: true } : {}),
+    ...(p.targets.length ? { timed: p.targets.some(isTimedSet) } : {}),
   })
 
   /** Log on a plan: a lift already on the form is shown as typed; otherwise
@@ -549,32 +536,28 @@ export function WeightsTab() {
 
   const onForm = useMemo(() => new Set(lifts.flatMap(l => (l.planId ? [l.planId] : []))), [lifts])
 
+  // The chart shows the lift on the form when that is the one picked, from the
+  // same answer; any other asks for its own.
   const chartEx = selEx || exercises[0] || ''
+  const chartIsForm = hasPast && chartEx.toLowerCase() === name.toLowerCase()
+  const chartLift = useLiftView('chart', chartIsForm || !exercises.includes(chartEx) ? null : chartEx, today())
+  const chart = chartIsForm ? formLift : chartLift
   // A hold's progress is how long it lasted (RFC 0107); it has no volume load.
-  const chartTimed = useMemo(() => weights.some(d => d.exercise === chartEx && d.sets.some(isTimedSet)), [weights, chartEx])
+  const chartTimed = !!chart.view?.progress.timed
   const metric = chartTimed ? 'longest' : chartMetric
-  const chartData = useMemo(() => weights
-    .filter(d => d.exercise === chartEx)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(d => ({
-      date: fmtDate(d.date, { year: 'never', relative: false }),
-      maxWeight: Math.max(...d.sets.map(s => s.weight)),
-      volume: d.sets.reduce((a, s) => a + (isTimedSet(s) ? 0 : s.weight * s.reps), 0),
-      longest: Math.max(0, ...d.sets.map(s => s.seconds ?? 0)),
-    })), [weights, chartEx])
+  // Nothing to ask for a lift never logged, and nothing to draw.
+  const points = exercises.includes(chartEx) ? chart.view?.progress.points : []
 
-  // A superset or circuit (RFC 0106) reads as one block wherever its first
-  // lift stands, newest first like every other row.
-  const recentGrouped = useMemo(() => groupRuns(
-    [...weights].sort((a, b) => b.date.localeCompare(a.date)),
-    e => e.supersetId,
-  ).map(entries => ({ type: entries.length > 1 ? 'superset' as const : 'single' as const, entries })), [weights])
+  // A row leaves with its entry, without waiting for the next answer.
+  const log = useMemo(() => logView?.log
+    .map(run => ({ ...run, lifts: run.lifts.filter(l => entryById.has(l.id)) }))
+    .filter(run => run.lifts.length > 0), [logView, entryById])
 
   return (
     <div className="flex flex-col gap-4">
       <PlanCard onForm={onForm} onLog={logFromPlan} onLogGroup={logGroup} onEdit={p => setPlanSheet({ plan: p })} onAdd={date => setPlanSheet({ date })} />
       {planSheet && (
-        <PlanSheet plan={planSheet.plan} initialDate={planSheet.date} suggestions={suggestions} aliases={aliases} timedOf={timedOf} onClose={() => setPlanSheet(null)} />
+        <PlanSheet plan={planSheet.plan} initialDate={planSheet.date} onClose={() => setPlanSheet(null)} />
       )}
 
       <div ref={formRef} className="scroll-mt-24"><Card>
@@ -647,16 +630,18 @@ export function WeightsTab() {
                 <p className="text-[13px] font-bold text-ink py-1">{ex}</p>
               ) : <SmartInput
                 value={ex}
-                onChange={setEx}
+                onChange={v => { setToFill(null); setEx(v) }}
                 onPick={handleSelectEx}
-                suggestions={suggestions}
-                aliases={aliases}
+                suggestions={names?.suggestions ?? []}
+                aliases={names?.aliases}
                 placeholder="e.g. Bench Press"
               />}
             </div>
+            {namesFailed && <ReadFailed what="The exercise list" onRetry={retryNames} />}
             {unknownName && (
               <MovementQuestion
                 key={nameKey}
+                areas={names.movements}
                 value={pattern}
                 onChange={p => setMovement({ key: nameKey, pattern: p })}
                 timed={timed}
@@ -676,10 +661,11 @@ export function WeightsTab() {
             )}
             {quoted && (
               <div className="px-2.5 py-2 bg-hairline rounded-[3px] text-[11px] text-ink-2">
-                <span className="font-bold text-ink">{quoted.label} ({fmtDate(quoted.entry.date, { midSentence: true })}):</span>{' '}
-                {quoted.entry.sets.map(fmtSet).join(' · ')}
+                <span className="font-bold text-ink">{quoted.label} ({quoted.day}):</span>{' '}
+                {quoted.line}
               </div>
             )}
+            {formLift.failed && <ReadFailed what={`Your last ${name} sessions`} onRetry={formLift.retry} />}
             <Inp label="Date" type="date" value={date} disabled={anySaved} onChange={e => setDate(e.target.value)} />
           </div>
 
@@ -698,7 +684,7 @@ export function WeightsTab() {
             />
           </div>
 
-          {(prSet || oneRmCandidate) && (
+          {(prSet || oneRmOffered) && (
             <div className="flex flex-col gap-2 px-2.5 py-2 bg-hairline rounded-[3px] mb-3">
               {/* A personal best is a stated fact, not an urgency, so it takes
                   the outline tone (design-system §1) — like SS. */}
@@ -712,38 +698,36 @@ export function WeightsTab() {
                 </div>
               )}
 
-              {oneRmCandidate && maxAsk === 'idle' && (
+              {oneRmOffered && maxAsk === 'idle' && (
                 <button className={`${ACT_CHIP} self-start`} onClick={answer('asking')}>
                   Estimate 1RM
                 </button>
               )}
 
-              {oneRmCandidate && maxAsk === 'asking' && (
+              {/* The question stays until its answer is here. */}
+              {oneRmOffered && (maxAsk === 'asking' || (maxAsk === 'toFailure' && !oneRm.view && !oneRm.failed)) && (
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[11px] text-ink-2">Was that set taken to failure?</span>
-                  <YesNo onYes={answer('toFailure')} onNo={answer('submax')} />
+                  {maxAsk === 'asking'
+                    ? <YesNo onYes={answer('toFailure')} onNo={answer('submax')} />
+                    : <Icon name="spinner" size={13} className="animate-spin" />}
                 </div>
               )}
 
-              {oneRmCandidate && maxAsk === 'toFailure' && (
+              {oneRm.failed && <ReadFailed what="Your 1RM" onRetry={oneRm.retry} />}
+              {oneRm.view?.oneRepMax && (
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className={FIELD_LABEL}>{oneRmCandidate.kind === 'measured' ? '1RM' : 'Est. 1RM'}</span>
-                    <span className="text-[13px] font-bold text-ink tabular-nums">
-                      {oneRmCandidate.kind === 'measured' ? '' : '≈'}{oneRmCandidate.kg} kg
-                    </span>
+                    <span className={FIELD_LABEL}>{oneRm.view.oneRepMax.label}</span>
+                    <span className="text-[13px] font-bold text-ink tabular-nums">{oneRm.view.oneRepMax.value}</span>
                   </div>
-                  <p className="text-[10px] text-ink-3 leading-snug">
-                    {oneRmCandidate.kind === 'measured'
-                      ? 'Measured — a single rep to failure is the max itself.'
-                      : `Brzycki, from ${oneRmCandidate.fromReps} reps. A tested max moves about 3 % day to day, so this is rounded to the plate.`}
-                  </p>
+                  <p className="text-[10px] text-ink-3 leading-snug">{oneRm.view.oneRepMax.note}</p>
                 </div>
               )}
 
               {maxAsk === 'submax' && (
                 <p className="text-[10px] text-ink-3 leading-snug">
-                  No estimate — the formula is only validated on a set taken to failure.
+                  {logView?.oneRepMax.notToFailure}
                 </p>
               )}
             </div>
@@ -782,7 +766,8 @@ export function WeightsTab() {
             <p className="text-[13px] text-ink leading-snug">
               Every set of {doneGroup.length > 1 ? doneGroup.map(l => l.ex.trim()).join(' and ') : ex.trim()} is ticked.
             </p>
-            {finishRead && <FinishMaps {...finishRead} what={doneGroup.length > 1 ? `This ${groupName(doneGroup.length).toLowerCase()}` : 'This exercise'} />}
+            {finish.view?.change && <FinishMaps change={finish.view.change} />}
+            {finish.failed && <ReadFailed what="The body map" onRetry={finish.retry} className="mt-3" />}
           </Modal>
           {askedRows.length > 0 ? (
             <div className="flex flex-col gap-2 px-2.5 py-2.5 bg-hairline rounded-[3px]">
@@ -833,8 +818,12 @@ export function WeightsTab() {
               options={exercises.map(e => ({ value: e, label: e }))}
             />
           </div>
-          <ChartFrame data={chartData}>
-            <XAxis dataKey="date" {...CHART_AXIS} />
+          {/* The chart's height is kept while its lift is on its way. */}
+          {!points && (chart.failed
+            ? <ReadFailed what="Your progress" onRetry={chart.retry} />
+            : <div className="h-[170px]" />)}
+          {points && <ChartFrame data={points}>
+            <XAxis dataKey="label" {...CHART_AXIS} />
             <YAxis domain={['auto', 'auto']} width={38} {...CHART_AXIS} />
             <Tooltip
               {...CHART_TOOLTIP}
@@ -850,39 +839,40 @@ export function WeightsTab() {
               // No resting dots (§9).
               dot={false}
             />
-          </ChartFrame>
+          </ChartFrame>}
         </Card>
       )}
 
       <Card>
         <SecTitle>Recent</SecTitle>
-        <HistoryList
-          items={recentGrouped}
-          getDate={g => g.entries[0].date}
+        {logFailed && <ReadFailed what="Your log" onRetry={retryLog} />}
+        {log && <HistoryList
+          items={log}
+          getDate={runDate}
           categories={exercises}
           categoryLabel="Exercise"
-          matchesCategory={(g, cat) => g.entries.some(e => e.exercise === cat)}
+          matchesCategory={(g, cat) => g.lifts.some(l => l.exercise === cat)}
           emptyMessage="No entries yet"
           renderItem={(g, gi) => {
-            if (g.type === 'superset') {
+            if (g.group && g.lifts.length > 1) {
               return (
                 <div key={gi} className="mb-3 border border-line rounded-[3px] p-2.5 bg-paper">
                   <div className="flex items-center gap-1.5 mb-1.5">
                     <SSBadge />
-                    <span className={MICRO_LABEL}>{groupName(g.entries.length)}</span>
+                    <span className={MICRO_LABEL}>{g.group}</span>
                     <RowActions
-                      label={fmtDate(g.entries[0].date)}
+                      label={g.day}
                       className="ml-auto"
-                      onEdit={() => openEditModal({ type: 'weight-superset', record: g.entries })}
-                      onDelete={() => g.entries.forEach(e => removeWeightEntry(e.id))}
+                      onEdit={() => openEditModal({ type: 'weight-superset', record: g.lifts.map(l => entryById.get(l.id)!) })}
+                      onDelete={() => g.lifts.forEach(l => removeWeightEntry(l.id))}
                     />
                   </div>
-                  {g.entries.map((e, ei) => (
-                    <div key={ei} className={ei < g.entries.length - 1 ? 'mb-1.5' : ''}>
-                      <span className="text-xs font-bold text-ink">{e.exercise}</span>
+                  {g.lifts.map((l, li) => (
+                    <div key={l.id} className={li < g.lifts.length - 1 ? 'mb-1.5' : ''}>
+                      <span className="text-xs font-bold text-ink">{l.exercise}</span>
                       <div className="flex flex-wrap gap-1 mt-0.5">
-                        {e.sets.map((s, i) => (
-                          <span key={i} className="px-1.5 py-0.5 rounded-[2px] bg-white border border-line text-[10px] text-ink-2 tabular-nums">S{i + 1}: {fmtSet(s)}</span>
+                        {l.sets.map((s, i) => (
+                          <span key={i} className="px-1.5 py-0.5 rounded-[2px] bg-white border border-line text-[10px] text-ink-2 tabular-nums">S{i + 1}: {s}</span>
                         ))}
                       </div>
                     </div>
@@ -890,7 +880,7 @@ export function WeightsTab() {
                 </div>
               )
             }
-            const entry = g.entries[0]
+            const [entry] = g.lifts
             return (
               <div key={gi} className="flex items-start justify-between py-2 border-b border-hairline last:border-0">
                 <div className="min-w-0">
@@ -899,20 +889,20 @@ export function WeightsTab() {
                   </p>
                   <div className="flex flex-wrap gap-1 mt-1">
                     {entry.sets.map((s, i) => (
-                      <span key={i} className="px-1.5 py-0.5 rounded-[2px] bg-hairline text-[10px] text-ink-2 tabular-nums">S{i + 1}: {fmtSet(s)}</span>
+                      <span key={i} className="px-1.5 py-0.5 rounded-[2px] bg-hairline text-[10px] text-ink-2 tabular-nums">S{i + 1}: {s}</span>
                     ))}
                   </div>
                 </div>
                 <RowActions
-                  label={fmtDate(entry.date)}
+                  label={g.day}
                   className="ml-2 mt-0.5"
-                  onEdit={() => openEditModal({ type: 'weight', record: entry })}
+                  onEdit={() => openEditModal({ type: 'weight', record: entryById.get(entry.id)! })}
                   onDelete={() => removeWeightEntry(entry.id)}
                 />
               </div>
             )
           }}
-        />
+        />}
       </Card>
     </div>
   )
