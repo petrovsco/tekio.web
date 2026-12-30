@@ -5,6 +5,7 @@ import {
 } from '@tekio/core'
 import { useReadRows } from '../../../hooks/useReadRows'
 import { useHomeViewFor } from '../../../hooks/useHomeView'
+import { useReadinessViewFor } from '../../../hooks/useReadinessView'
 import { GapMap, RAMP } from './GapMap'
 import { prefetchChunks, whileReloading } from '../../../lib/staleChunk'
 import type { planPreview as PlanPreviewFn } from '../../../lib/planPreview'
@@ -68,7 +69,9 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
   const date = today()
   const home = useMemo(() => homeRead(rows, date), [rows, date])
   const { view, failed, retry } = useHomeViewFor(date, lastNightDate())
-  const { gaps, readiness: sys, coverage } = home
+  // The readiness sheet's view, asked for while Home shows so the sheet opens on it.
+  const readiness = useReadinessViewFor(date)
+  const { gaps, coverage } = home
 
   // RFC 0098's layer: today's open plan as an outline and one line. The fill,
   // the callouts, the verdict and the line above stay logged work only.
@@ -296,7 +299,7 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
         {sheet && ('fold' in sheet
           ? <FoldSheet kind={sheet.fold} onClose={() => setSheet(null)} />
           : 'recovery' in sheet
-            ? <RecoverySheet sys={sys} onClose={() => setSheet(null)} onOpenProfile={() => { setSheet(null); setTab('Profile', 'readiness') }} />
+            ? <RecoverySheet {...readiness} onClose={() => setSheet(null)} onOpenProfile={() => { setSheet(null); setTab('Profile', 'readiness') }} />
             : 'quality' in sheet
               ? (
                 <QualitySheet
