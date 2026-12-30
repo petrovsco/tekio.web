@@ -1,8 +1,6 @@
-import type { WholeBodyQuality, TargetUnit } from '@tekio/core'
-import { rampStep } from '@tekio/core'
+import type { WholeBodyQuality, SpectrumBand } from '@tekio/core'
 import { RAMP, NO_DATA } from '../home/GapMap'
-import { QUALITY_SHORT, SPECTRUM_QUALITIES, UNIT_LABEL } from './labels'
-import { fmtAgo } from '../../../lib/utils'
+import { QUALITY_SHORT, SPECTRUM_QUALITIES } from './labels'
 
 // The whole-body read of the Adaptations drill-down (roadmap 031 §3b): the
 // three cardio qualities are three regions of one continuum ordered by how long
@@ -12,26 +10,9 @@ import { fmtAgo } from '../../../lib/utils'
 // when the quality is stale (design-system §§1, 4 — Home's polarity). A gap is a
 // visibly empty stretch of the axis. Doctrine P2: no silhouette, no organ.
 
-export interface SpectrumBand {
-  key: WholeBodyQuality
-  /** Qualifying volume inside the window, in `unit` — sessions, or minutes for
-   *  endurance (roadmap 0012). */
-  volume: number
-  /** Target over the same window (weekly rate × window / 7), in `unit`. */
-  target: number
-  unit: TargetUnit
-  /** Days since the last qualifying session over all history; null = never. */
-  daysSince: number | null
-  /** Past the grounded staleness window (or never) — reads as missing. */
-  stale: boolean
-  /** How many of those sessions were at threshold — endurance only, and only
-   *  ever a count inside the band, never a band of its own (roadmap 057). */
-  threshold?: number
-}
-
 interface EffortSpectrumProps {
+  /** The three bands as the API prints them (RFC 0118): fill, edge and words. */
   bands: SpectrumBand[]
-  zeroData: boolean
   /** Opens the quality's rx sheet (T2). */
   onPick?: (quality: WholeBodyQuality) => void
 }
@@ -44,7 +25,7 @@ const BAND_H = 22
 const AXIS_Y = 58
 const DURATION = ['SECONDS', 'MINUTES', 'HOURS'] as const
 
-export function EffortSpectrum({ bands, zeroData, onPick }: EffortSpectrumProps) {
+export function EffortSpectrum({ bands, onPick }: EffortSpectrumProps) {
   const byKey = new Map(bands.map(b => [b.key, b]))
   return (
     <svg viewBox={`0 0 ${W} 70`} className="block w-full h-auto" role="img" aria-label="Effort spectrum: anaerobic, VO₂max, endurance">
@@ -52,13 +33,10 @@ export function EffortSpectrum({ bands, zeroData, onPick }: EffortSpectrumProps)
         const b = byKey.get(key)
         const x = i * (BAND_W + GAP)
         const cx = x + BAND_W / 2
-        const frac = b && b.target > 0 ? b.volume / b.target : 0
-        const fill = zeroData || !b ? NO_DATA : RAMP[rampStep(frac)]
-        const stale = !zeroData && !!b?.stale
-        const edge = zeroData || !b ? '#e2e2e0' : stale ? '#c2410c' : 'none'
-        const sub = zeroData || !b
-          ? '—'
-          : `${Math.round(b.volume)}/${Math.round(b.target)} ${UNIT_LABEL[b.unit]} · ${fmtAgo(b.daysSince)}`
+        const fill = !b || b.step === null ? NO_DATA : RAMP[b.step]
+        const stale = b?.edge === 'accent'
+        const edge = !b || b.edge === 'blank' ? '#e2e2e0' : stale ? '#c2410c' : 'none'
+        const sub = b?.sub ?? '—'
         return (
           <g
             key={key}
@@ -77,9 +55,9 @@ export function EffortSpectrum({ bands, zeroData, onPick }: EffortSpectrumProps)
             {/* Endurance only: how many of those sessions pushed the threshold.
                 A second line because the one above is already full at this
                 width — and a count, never a band (roadmap 057). */}
-            {!zeroData && b && b.threshold != null && b.volume > 0 && (
+            {b?.threshold && (
               <text x={cx} y={BAND_Y + BAND_H + 18} textAnchor="middle" fontSize="7" fill="#8a8a8a">
-                {b.threshold} {b.threshold === 1 ? 'session' : 'sessions'} at threshold
+                {b.threshold}
               </text>
             )}
             {/* tick under the band's centre on the shared axis */}

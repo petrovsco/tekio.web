@@ -1,5 +1,5 @@
 import type { Adaptation } from '../../../types'
-import type { TargetUnit, MuscleQuality } from '@tekio/core'
+import type { MuscleQuality } from '@tekio/core'
 
 // Editorial short names for the Adaptations drill-down (roadmap 031). Home's
 // whole-body tiles already say VO₂MAX / ANAEROBIC / ENDURANCE and its muscle
@@ -18,14 +18,6 @@ export const QUALITY_SHORT: Record<Adaptation, string> = {
 
 // The running-prose names and the coverage sentence (`coverageLine`,
 // `coverageParts`) moved to @tekio/core, so the phone apps print them too.
-
-/** A target's unit as the reads print it — "sets", "sessions", "min" (roadmap
- *  0012: the word follows the target in use, never the modality). */
-export const UNIT_LABEL: Record<TargetUnit, string> = {
-  sets: 'sets',
-  sessions: 'sessions',
-  minutes: 'min',
-}
 
 /** The segmented control's order — the force–velocity continuum, fastest first
  *  (031 §7 decision 3), not MUSCLE_QUALITIES' declaration order. */

@@ -1,17 +1,13 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react'
-import { useAppStore } from '../../store/app'
-import {
-  today, adaptationsRead, type MuscleQuality, type WholeBodyQuality, ADAPTATIONS, MUSCLE_WINDOW_DAYS,
-  coverageLine, mapCallouts,
-} from '@tekio/core'
+import { lazy, Suspense, useRef, useState } from 'react'
+import { today, type MuscleQuality, type WholeBodyQuality } from '@tekio/core'
 import { prefetchChunks, whileReloading } from '../../lib/staleChunk'
-import { useReadRows } from '../../hooks/useReadRows'
+import { useAdaptationsViewFor } from '../../hooks/useAdaptationsView'
 import type { Adaptation } from '../../types'
 import { Btn } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { GapMap } from './home/GapMap'
-import { EffortSpectrum, type SpectrumBand } from './adaptations/EffortSpectrum'
-import { MAP_QUALITIES, QUALITY_SHORT, SPECTRUM_QUALITIES, UNIT_LABEL } from './adaptations/labels'
+import { EffortSpectrum } from './adaptations/EffortSpectrum'
+import { MAP_QUALITIES, QUALITY_SHORT } from './adaptations/labels'
 
 // The Adaptations drill-down (roadmap 031): a second Home. One body map with a
 // four-way quality toggle for the muscle-linked four, one effort spectrum for
@@ -36,9 +32,6 @@ interface AdaptationsTabProps {
 }
 
 export function AdaptationsTab({ setTab, initialMuscle }: AdaptationsTabProps) {
-  const weights = useAppStore(s => s.weights)
-  const cardio = useAppStore(s => s.cardio)
-  const sports = useAppStore(s => s.sports)
   const date = today()
 
   // Default: hypertrophy — the quality Home's floor is grounded on (010 D10),
@@ -56,60 +49,56 @@ export function AdaptationsTab({ setTab, initialMuscle }: AdaptationsTabProps) {
     )
   }
 
-  // One call shared with the API (RFC 0094 step 2b): the coverage behind the
-  // header line, and the map for the picked quality.
-  const rows = useReadRows()
-  const read = useMemo(() => adaptationsRead(rows, quality, date), [rows, quality, date])
-  const { coverage, shape, muscles: states, gaps, qualities: wholeBody, liftingSets, cardioSessions, atThreshold } = read
-
-  const zeroData = weights.length === 0 && cardio.length === 0 && sports.length === 0
-  const onTarget = ADAPTATIONS.filter(a => coverage[a.key].met).length
-  // The same sentence Home prints under its map — one helper, one split (062).
-  const sub = coverageLine(coverage, MUSCLE_WINDOW_DAYS)
-
-  const bands: SpectrumBand[] = SPECTRUM_QUALITIES.map(key => {
-    const q = wholeBody.find(s => s.key === key)
-    return {
-      key,
-      volume: coverage[key].volume,
-      target: coverage[key].target,
-      unit: coverage[key].unit,
-      daysSince: q?.daysSince ?? null,
-      stale: q?.stale ?? true,
-      threshold: key === 'endurance' ? atThreshold : undefined,
-    }
-  })
+  // What the screen prints, as the API computes it (RFC 0118 step 2): the
+  // header, all four maps and the spectrum in one answer, so the toggle below
+  // switches between maps already here.
+  const { view, failed, retry } = useAdaptationsViewFor(date)
 
   const openMuscle = (m: string) => setSheet({ muscle: m })
+
+  // Nothing is drawn from a guess: until the API answers, nothing; with no
+  // answer, the reason and a way to ask again.
+  if (!view) {
+    return failed
+      ? (
+        <div className="text-ink">
+          <p className="text-xs leading-[1.4] text-ink-2">Adaptations could not be read from the server.</p>
+          <Btn small onClick={retry} className="mt-2">Try again</Btn>
+        </div>
+      )
+      : null
+  }
+  const { zeroData, windowDays } = view
+  const map = view.maps[quality]
 
   return (
     <div className="text-ink" onPointerDown={prefetch}>
       {/* Header line — the only place the whole window gets one line (031 §7 decision 6) */}
       <div className="flex items-baseline justify-between">
-        <span className="text-[9px] font-bold tracking-[0.16em] text-ink-3">LAST {MUSCLE_WINDOW_DAYS} DAYS</span>
+        <span className="text-[9px] font-bold tracking-[0.16em] text-ink-3">LAST {windowDays} DAYS</span>
         <span className="text-[11px] text-ink-2 tracking-[0.02em]">
-          {liftingSets} lifting {liftingSets === 1 ? 'set' : 'sets'} · {cardioSessions} cardio {cardioSessions === 1 ? 'session' : 'sessions'}
+          {view.counts}
         </span>
       </div>
       <p className="text-[19px] font-bold tracking-[-0.02em] leading-tight mt-1">
-        {zeroData ? 'Nothing to read yet.' : `${onTarget} of ${ADAPTATIONS.length} on target`}
+        {view.title}
       </p>
       <p className="text-xs leading-[1.4] text-ink-2 mt-1 text-pretty">
         {zeroData
           ? (
             <>
-              Nothing logged in the last {MUSCLE_WINDOW_DAYS} days.{' '}
+              Nothing logged in the last {windowDays} days.{' '}
               <button onClick={() => setTab('Weights')} className="text-signal font-semibold cursor-pointer">Log a session →</button>
             </>
           )
-          : sub}
+          : view.sub}
       </p>
 
       {/* Muscle-linked four — one map, four toggles (031 §3a) */}
       <div className="mt-3 bg-white border border-line rounded-[3px] px-2.5 pt-[7px] pb-1.5">
         <div className="flex items-baseline gap-1.5 mb-1.5">
           <span className="text-[9px] font-bold tracking-[0.14em] text-ink-3">MUSCLE-LINKED</span>
-          <span className="text-[9px] text-ink-4">— {shape.weekly} {UNIT_LABEL[shape.unit]}/wk per muscle · {MUSCLE_WINDOW_DAYS}-day window</span>
+          <span className="text-[9px] text-ink-4">— {map.shapeLine} · {windowDays}-day window</span>
         </div>
         <div className="flex border border-ink rounded-[3px] overflow-hidden mb-2" role="tablist" aria-label="Muscle-linked quality">
           {MAP_QUALITIES.map((q, i) => (
@@ -126,7 +115,7 @@ export function AdaptationsTab({ setTab, initialMuscle }: AdaptationsTabProps) {
             </button>
           ))}
         </div>
-        <GapMap states={states} callouts={mapCallouts(gaps, UNIT_LABEL[shape.unit])} zeroData={zeroData} onPick={openMuscle} />
+        <GapMap states={map.muscles} callouts={map.callouts} zeroData={zeroData} onPick={openMuscle} />
         <div className="flex items-center gap-1 mt-1 -mb-0.5">
           <Btn variant="ghost" small className="flex items-center gap-1.5 !px-1.5" onClick={() => setSheet({ rx: quality })}>
             <Icon name="info" size={13} /> How to train it
@@ -141,9 +130,9 @@ export function AdaptationsTab({ setTab, initialMuscle }: AdaptationsTabProps) {
       <div className="mt-2 bg-white border border-line rounded-[3px] px-2.5 pt-[7px] pb-1.5">
         <div className="flex items-baseline gap-1.5 mb-1.5">
           <span className="text-[9px] font-bold tracking-[0.14em] text-ink-3 shrink-0">WHOLE-BODY</span>
-          <span className="text-[9px] text-ink-4">— by effort duration · {MUSCLE_WINDOW_DAYS}-day window · tap a band</span>
+          <span className="text-[9px] text-ink-4">— by effort duration · {windowDays}-day window · tap a band</span>
         </div>
-        <EffortSpectrum bands={bands} zeroData={zeroData} onPick={(k: WholeBodyQuality) => setSheet({ rx: k })} />
+        <EffortSpectrum bands={view.spectrum} onPick={(k: WholeBodyQuality) => setSheet({ rx: k })} />
       </div>
 
       <Suspense fallback={null}>
@@ -153,8 +142,7 @@ export function AdaptationsTab({ setTab, initialMuscle }: AdaptationsTabProps) {
             ? (
               <MuscleListSheet
                 quality={quality}
-                states={states}
-                shape={shape}
+                list={map.list}
                 onPick={openMuscle}
                 onClose={() => setSheet(null)}
               />
