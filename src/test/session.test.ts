@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { KnownError } from '@tekio/core'
+import { KnownError } from '../lib/knownError'
 
 // RFC 0119: the API decides who is signed in. The app may only end the session
 // here on SIGNED_OUT, and renews its key without ever signing anybody out.

@@ -1,4 +1,4 @@
-import { fmtSet } from '@tekio/core'
+import { fmtSet } from './sets'
 import type { CardioEntry, MobilityEntry, PlannedExercise, PlannedKind, PlannedSession, SportEntry } from '../types'
 import { addDays, fmtDate } from './utils'
 import { planTitle, planChips } from '../components/tabs/plans/planText'

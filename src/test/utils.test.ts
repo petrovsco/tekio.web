@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { daysBetween, groupBy, today, lastNightDate } from '@tekio/core'
+import { daysBetween, today, lastNightDate } from '../lib/day'
 import {
-  mergeById, oneRM, bestOneRM, isSetPR, weightsPickerNames, uniqSorted, fmtSets, fmtAgo,
+  groupBy, mergeById, isSetPR, uniqSorted,
   formatDurationMins, parseDurationMins, fmtDate, startOfWeek,
 } from '../lib/utils'
-import type { WeightEntry, ExerciseMuscleLink } from '../types'
+import type { WeightEntry } from '../types'
 
 // ---------------------------------------------------------------------------
 // daysBetween / groupBy — the shared helpers (roadmap 048 A3/A10/A11)
@@ -60,66 +60,6 @@ describe('uniqSorted', () => {
     expect(uniqSorted([])).toEqual([])
     expect(uniqSorted(xs)).toEqual(['a', 'b'])
     expect(xs).toEqual(['b', 'a'])
-  })
-})
-
-describe('fmtSets', () => {
-  it('prints whole numbers plain and fractions to one decimal', () => {
-    expect(fmtSets(0)).toBe('0')
-    expect(fmtSets(12)).toBe('12')
-    expect(fmtSets(1.5)).toBe('1.5')
-    // A level-2 muscle link weighs 0.5, so thirds of a set never occur; round.
-    expect(fmtSets(2.25)).toBe('2.3')
-  })
-})
-
-describe('fmtAgo', () => {
-  it('says never, today, or N d ago', () => {
-    expect(fmtAgo(null)).toBe('never')
-    expect(fmtAgo(0)).toBe('today')
-    expect(fmtAgo(1)).toBe('1 d ago')
-    expect(fmtAgo(116)).toBe('116 d ago')
-  })
-})
-
-describe('oneRM', () => {
-  it('reports a single rep as measured, not estimated', () => {
-    expect(oneRM(100, 1)).toEqual({ kind: 'measured', kg: 100 })
-  })
-
-  it('estimates inside the window with Brzycki, rounded to the plate', () => {
-    // Brzycki: 100 × 36/32 = 112.5 — already on a 2.5 kg boundary
-    expect(oneRM(100, 5)).toEqual({ kind: 'estimated', kg: 112.5, fromReps: 5 })
-    // Brzycki: 100 × 36/34 = 105.88 → 105
-    expect(oneRM(100, 3)).toEqual({ kind: 'estimated', kg: 105, fromReps: 3 })
-  })
-
-  it('refuses to estimate above the grounded ceiling', () => {
-    expect(oneRM(100, 6)).toBeNull()
-    expect(oneRM(50, 40)).toBeNull()
-  })
-
-  it('is null for empty input', () => {
-    expect(oneRM(0, 5)).toBeNull()
-    expect(oneRM(100, 0)).toBeNull()
-  })
-})
-
-describe('bestOneRM', () => {
-  it('takes the best across sets and ignores out-of-window ones', () => {
-    const sets = [{ weight: 80, reps: 8 }, { weight: 100, reps: 3 }, { weight: 60, reps: 12 }]
-    expect(bestOneRM(sets)).toEqual({ kind: 'estimated', kg: 105, fromReps: 3 })
-  })
-
-  it('prefers a measured max over an equal estimate', () => {
-    // 89 × 36/32 = 100.125 → 100, the same number the single rep proves outright
-    expect(bestOneRM([{ weight: 89, reps: 5 }, { weight: 100, reps: 1 }]))
-      .toEqual({ kind: 'measured', kg: 100 })
-  })
-
-  it('is null when no set supports one', () => {
-    expect(bestOneRM([])).toBeNull()
-    expect(bestOneRM([{ weight: 60, reps: 12 }])).toBeNull()
   })
 })
 
@@ -185,30 +125,6 @@ describe('mergeById', () => {
 
   it('returns empty array when both inputs are empty', () => {
     expect(mergeById([], [])).toEqual([])
-  })
-})
-
-// ---------------------------------------------------------------------------
-// Weights picker — logged names plus the catalogue's stimulus exercises (043)
-// ---------------------------------------------------------------------------
-
-describe('weightsPickerNames', () => {
-  const link = (exercise: string, contribution: ExerciseMuscleLink['contribution'], level: 1 | 2 = 1): ExerciseMuscleLink =>
-    ({ exercise, group: 'Glutes', region: 'lower', level, contribution })
-  const logged = [{ exercise: 'Rows' }, { exercise: 'Bench Press' }, { exercise: 'Rows' }] as WeightEntry[]
-
-  it('offers everything logged plus every catalogue exercise with a stimulus link', () => {
-    const links = [link('Kettlebell Swing', 'stimulus'), link('Kettlebell Swing', 'stimulus', 2), link('Bench Press', 'stimulus')]
-    expect(weightsPickerNames(logged, links)).toEqual(['Bench Press', 'Kettlebell Swing', 'Rows'])
-  })
-
-  it('keeps recovery-only rows out, but a logged name stays in even without links', () => {
-    const links = [link('Couch Stretch', 'recovery'), link('Sprint', 'stimulus')]
-    expect(weightsPickerNames(logged, links)).toEqual(['Bench Press', 'Rows', 'Sprint'])
-  })
-
-  it('is empty when nothing is logged and nothing is mapped', () => {
-    expect(weightsPickerNames([], [])).toEqual([])
   })
 })
 

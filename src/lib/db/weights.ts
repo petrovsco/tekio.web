@@ -1,8 +1,7 @@
 // A lift is logged, edited and taken out through the API (RFC 0094 step 4), so
 // the app writes it exactly as a phone app or the agent does; the lifts load
 // with the rest at start (./start.ts).
-import type { WeightEntry, LiftSet } from '../../types'
-import type { PatternKey } from '@tekio/core/catalogue'
+import type { WeightEntry, LiftSet, PatternKey } from '../../types'
 import { api, body, done } from '../api'
 
 /** `linked` is true when this save created the exercise and wrote its muscle

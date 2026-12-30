@@ -1,4 +1,4 @@
-import { GAUGE_NORMAL, type Gauge } from '@tekio/core'
+import type { Gauge } from '../../../types'
 
 // A reading against the person's own normal: a grey band for the normal, a
 // dot for the reading. It replaced a fill (Peter, 2026-10-14): a fill reads as
@@ -44,7 +44,7 @@ export function ReadinessGauge({ gauge, size = 'card', inverted = false, labels 
         <div className="absolute inset-y-0" style={{ left: s.dot / 2, right: s.dot / 2 }}>
           <div
             className="absolute inset-y-0"
-            style={{ left: pct(GAUGE_NORMAL.from), width: pct(GAUGE_NORMAL.to - GAUGE_NORMAL.from), background: band }}
+            style={{ left: pct(gauge.normal.from), width: pct(gauge.normal.to - gauge.normal.from), background: band }}
           />
           <div
             className="absolute top-1/2 rounded-full"
@@ -78,10 +78,10 @@ export function ReadinessGauge({ gauge, size = 'card', inverted = false, labels 
           >
             {labels.value}
           </span>
-          <span className={edge} style={{ left: pct(GAUGE_NORMAL.from), transform: 'translateX(-50%)', top: s.track + 9 }}>
+          <span className={edge} style={{ left: pct(gauge.normal.from), transform: 'translateX(-50%)', top: s.track + 9 }}>
             {labels.low}
           </span>
-          <span className={edge} style={{ left: pct(GAUGE_NORMAL.to), transform: 'translateX(-50%)', top: s.track + 9 }}>
+          <span className={edge} style={{ left: pct(gauge.normal.to), transform: 'translateX(-50%)', top: s.track + 9 }}>
             {labels.high}
           </span>
         </div>

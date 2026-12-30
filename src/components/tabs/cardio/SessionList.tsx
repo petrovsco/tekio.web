@@ -1,6 +1,6 @@
-import { today, type CardioSessionRow } from '@tekio/core'
+import type { CardioSessionRow } from '../../../types'
 import { useAppStore } from '../../../store/app'
-import { useCardioView } from '../../../hooks/useCardioView'
+import type { useCardioView } from '../../../hooks/useCardioView'
 import { Card, SecTitle } from '../../ui/Card'
 import { RowActions } from '../../ui/Button'
 import { HistoryList } from '../../ui/HistoryList'
@@ -52,15 +52,15 @@ const rowDate = (r: CardioSessionRow): string => r.date
  * The history for what the lens admits (roadmap 076). Under All it is one
  * list for both capture paths: a sport session is cardio stimulus, so "what
  * did I do this week" is one list, and the icon on each row says which kind
- * it is.
+ * it is. `history` is the tab's, which the log form reads too.
  */
-export function SessionList({ lens }: { lens: Lens }) {
+export function SessionList({ lens, history }: { lens: Lens; history: ReturnType<typeof useCardioView> }) {
   const cardio = useAppStore(s => s.cardio)
   const sports = useAppStore(s => s.sports)
   const removeCardioEntry = useAppStore(s => s.removeCardioEntry)
   const removeSportEntry = useAppStore(s => s.removeSportEntry)
   const openEditModal = useAppStore(s => s.openEditModal)
-  const { view, failed, retry } = useCardioView(today())
+  const { view, failed, retry } = history
 
   // A row leaves with its entry, without waiting for the next answer.
   const cardioById = new Map(cardio.map(d => [d.id, d]))

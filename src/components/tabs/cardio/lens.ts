@@ -1,4 +1,4 @@
-import type { CardioLens } from '@tekio/core'
+import type { CardioLens } from '../../../types'
 
 /**
  * Which sessions the Cardio screen is looking at (roadmap 076). One choice at

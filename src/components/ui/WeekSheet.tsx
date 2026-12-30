@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { today } from '@tekio/core'
+import { today } from '../../lib/day'
 import { useAppStore } from '../../store/app'
 import { usePrefs } from '../../store/prefs'
 import { fmtDate, startOfWeek, addDays } from '../../lib/utils'

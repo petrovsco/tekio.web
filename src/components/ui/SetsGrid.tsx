@@ -6,7 +6,7 @@ import { MICRO_LABEL } from './Badges'
 import { DelBtn } from './Button'
 import { Icon } from './Icon'
 import { FIELD } from './Input'
-import { setsProblem, toLiftSet, fmtSet, rowFilled, type SetStr } from '@tekio/core'
+import { setsProblem, toLiftSet, fmtSet, rowFilled, type SetStr } from '../../lib/sets'
 
 interface SetsGridProps {
   sets: SetStr[]

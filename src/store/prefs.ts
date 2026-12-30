@@ -4,8 +4,7 @@ import { updateSectionField, saveSectionConfig } from '../lib/db/sectionConfig'
 import {
   updateWeekStartDay, updateHrMax, updateBirthDate, updateReadinessMethod,
 } from '../lib/db/user'
-import type { WeekStartDay } from '@tekio/core'
-import type { HrMaxSource, ReadinessMethod } from '@tekio/core'
+import type { WeekStartDay, HrMaxSource, ReadinessMethod } from '../types'
 
 interface PrefsStore {
   sections: SectionConfig[]

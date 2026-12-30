@@ -1,5 +1,5 @@
-import type { WeightEntry, ExerciseMuscleLink } from '../types'
-import { today, daysBetween, type WeekStartDay } from '@tekio/core'
+import type { WeekStartDay } from '../types'
+import { today, daysBetween } from './day'
 
 /** The distinct values of `xs`, sorted. The picker lists, the type chips and
  *  every autocomplete are derived this way — nine call sites wrote it inline. */
@@ -7,9 +7,24 @@ export function uniqSorted(xs: string[]): string[] {
   return [...new Set(xs)].sort()
 }
 
-// `fmtSets` and `fmtAgo` live in @tekio/core (words.ts), beside the sentences
-// they appear in, so every client prints a count the same way.
-export { fmtSets, fmtAgo } from '@tekio/core'
+/**
+ * Groups `rows` by `key`, in first-seen key order; `value` maps each row into
+ * its group (identity by default).
+ */
+export function groupBy<T, V = T>(
+  rows: Iterable<T>,
+  key: (row: T) => string,
+  value?: (row: T) => V,
+): Map<string, V[]> {
+  const out = new Map<string, V[]>()
+  for (const row of rows) {
+    const v = (value ? value(row) : row) as V
+    const arr = out.get(key(row))
+    if (arr) arr.push(v)
+    else out.set(key(row), [v])
+  }
+  return out
+}
 
 // ─── Dates on screen ─────────────────────────────────────────────────────────
 // Dates are stored as YYYY-MM-DD and printed only through `fmtDate`, in one
@@ -86,80 +101,11 @@ export function mergeById<T extends { id: string }>(existing: T[], incoming: T[]
   return [...m.values()]
 }
 
-// ── One-rep-max estimation ────────────────────────────────────────────────────
-
 /**
- * The highest rep count an estimate is offered from. Deliberately conservative:
- * the published windows are 4–6 (Dohoney 2002), 4–10 (Roberts 2025) and "under
- * 10" (Mayhew 2008, LeSuer 1997), so nothing in the literature objects to 5 and
- * nothing puts the honest ceiling below it. Set on 2026-09-09 under a standing
- * rule that the window may be narrowed by evidence, never widened.
- * Below this, a 1-rep set is a *measured* max and is never estimated.
- * See tekio.rfcs/rfcs/done/0067-ground-1rm-estimator.md#grounding
- */
-const ONE_RM_REP_MAX = 5
-
-/**
- * Brzycki M, JOPERD 1993;64(1):88–90 — a strength coach's article rather than a
- * validation study, but independently validated since (LeSuer 1997, Reynolds
- * 2006, Mayhew 2008), with a small bias that varies by exercise. Chosen over
- * Epley on 2026-09-09 because it is the conservative of the two inside the
- * window: below 10 reps it never claims a higher max, and at exactly 10 the two
- * are algebraically identical. Averaging them — which Tekiō did until then — is
- * an estimator nobody has published or tested.
- * Valid only for a set taken to failure; the caller enforces that.
- * See tekio.rfcs/rfcs/done/0067-ground-1rm-estimator.md#grounding
- */
-function brzycki1RM(weight: number, reps: number): number {
-  return (weight * 36) / (37 - reps)
-}
-
-/**
- * Plates come in 2.5 kg pairs, and a *tested* 1RM moves ~3 % from day to day in
- * a trained lifter (Grgic 2020) — larger than the gap between rep-max formulas.
- * An estimate printed to the kilogram would claim a precision the measurement
- * itself does not have. See tekio.rfcs/rfcs/done/0067-ground-1rm-estimator.md#grounding
- */
-const toPlate = (kg: number): number => Math.round(kg / 2.5) * 2.5
-
-/** A one-rep max the app is willing to state, and how it knows it. */
-export type OneRM =
-  | { kind: 'measured'; kg: number }
-  | { kind: 'estimated'; kg: number; fromReps: number }
-
-/**
- * The 1RM a single set supports, or `null` when it supports none. A single rep
- * is the max itself and is reported as measured; 2 to `ONE_RM_REP_MAX` reps are
- * estimated; anything heavier on reps returns nothing rather than a number the
- * formula cannot stand behind.
- */
-export function oneRM(weight: number, reps: number): OneRM | null {
-  if (!(weight > 0) || !(reps >= 1)) return null
-  if (reps === 1) return { kind: 'measured', kg: weight }
-  if (reps > ONE_RM_REP_MAX) return null
-  return { kind: 'estimated', kg: toPlate(brzycki1RM(weight, reps)), fromReps: reps }
-}
-
-/**
- * The best 1RM a group of sets supports. Ties go to the measured one: a set
- * actually lifted for a single rep outranks an estimate of the same size.
- */
-export function bestOneRM(sets: { weight: number; reps: number; seconds?: number }[]): OneRM | null {
-  let best: OneRM | null = null
-  for (const s of sets) {
-    // A hold's one rep is not a single to failure (RFC 0107).
-    if (s.seconds != null) continue
-    const c = oneRM(s.weight, s.reps)
-    if (!c) continue
-    if (!best || c.kg > best.kg || (c.kg === best.kg && c.kind === 'measured')) best = c
-  }
-  return best
-}
-
-/**
- * Is this set a personal best for the exercise? Measured, never estimated: a
- * set is a best when nothing already logged both matched its reps and matched
- * its load. Repeating a previous set is not a best; beating it at the same reps
+ * Is this typed set a personal best for the exercise? `history` is what it has
+ * to beat: the exercise's best sets, as the API lists them. Measured, never
+ * estimated: a set is a best when none of them both matched its reps and
+ * matched its load. Repeating a previous set is not a best; beating it at the same reps
  * is, and so is holding the load for more reps. A hold (RFC 0107) is held
  * against holds only, by its seconds at its load, and a bodyweight hold counts:
  * its best is the longest one.
@@ -203,19 +149,4 @@ export function calcPace(mins: number, distKm: number): string {
   if (!distKm || !mins) return ''
   const total = Math.round((mins / distKm) * 60)
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}/km`
-}
-
-// ── Weights picker ─────────────────────────────────────────────────────────────
-
-/**
- * Names the Weights exercise picker offers: every exercise logged before, plus
- * every catalogue exercise that trains a muscle (has a stimulus link). Recovery-
- * only rows (stretches, foam rolling) and unmapped habit-era rows stay out, so a
- * scout-named lift is selectable before its first set without the picker filling
- * up with "Sauna". See tekio.rfcs/rfcs/done/0043-scout-named-exercises-catalogue.md.
- */
-export function weightsPickerNames(weights: WeightEntry[], links: ExerciseMuscleLink[]): string[] {
-  const names = new Set(weights.map(w => w.exercise))
-  for (const l of links) if (l.contribution === 'stimulus') names.add(l.exercise)
-  return [...names].sort()
 }

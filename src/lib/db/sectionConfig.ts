@@ -1,10 +1,10 @@
-import type { SectionConfig } from '@tekio/core'
+import type { SectionConfig } from '../../types'
 import { api, done } from '../api'
 
 export type { SectionConfig }
 
 // The sections arrive with the start (./start.ts), which seeds the defaults
-// on a first sign-in (@tekio/db's sections.ts holds them).
+// on a first sign-in (tekio.api holds them).
 
 /** Only `showInMenu` is ever patched one field at a time — reordering writes the
  *  whole list through `saveSectionConfig`. Both write through the API (RFC 0094

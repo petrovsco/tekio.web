@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { AdaptationsView, ReadRows } from '@tekio/core'
+import type { AdaptationsView } from '../types'
+import type { ReadRows } from '../hooks/useReadRows'
 import { loadAdaptationsView } from '../lib/db/views'
 import { reportError } from '../lib/errorReport'
 

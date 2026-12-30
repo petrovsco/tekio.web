@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { setsProblem, liftSetProblem, parseSets, toSetStr, fmtSet } from '@tekio/core'
-import { isSetPR, bestOneRM } from '../lib/utils'
+import { setsProblem, liftSetProblem, parseSets, toSetStr, fmtSet } from '../lib/sets'
+import { isSetPR } from '../lib/utils'
 
-// Set validation itself is tested in tekio, beside @tekio/core; this reads
-// how the app's own helpers treat a hold.
+// What a form says of its sets while they are typed; the API checks them again.
 describe('a hold is measured in seconds (RFC 0107)', () => {
   it('stores a timed row as one rep held for its seconds, with an empty load as bodyweight', () => {
     expect(parseSets([{ weight: '', reps: '45' }, { weight: '10', reps: '30' }], 2, true))
@@ -22,8 +21,7 @@ describe('a hold is measured in seconds (RFC 0107)', () => {
     expect(fmtSet({ weight: 60, reps: 8 })).toBe('60kg×8')
   })
 
-  it('never estimates a 1RM from a hold, and its best is the longest hold', () => {
-    expect(bestOneRM([{ weight: 20, reps: 1, seconds: 30 }])).toBeNull()
+  it('holds the longest hold as its best', () => {
     const holds = [{ weight: 0, reps: 1, seconds: 45 }]
     expect(isSetPR({ weight: 0, reps: 1, seconds: 50 }, holds)).toBe(true)
     expect(isSetPR({ weight: 0, reps: 1, seconds: 40 }, holds)).toBe(false)

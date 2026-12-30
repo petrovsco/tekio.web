@@ -3,9 +3,7 @@ import { parseDurationMins, formatDurationMins, calcPace, uniqSorted } from '../
 import { useAppStore } from '../../store/app'
 import { Modal } from './Modal'
 import { SetsGrid } from './SetsGrid'
-import {
-  toSetStr, parseSets, setsProblem, isTimedSet, CARDIO_TYPES, DONATION_TYPES, type SetStr,
-} from '@tekio/core'
+import { toSetStr, parseSets, setsProblem, isTimedSet, type SetStr } from '../../lib/sets'
 import { Inp, SelEl, FIELD_LABEL } from './Input'
 import { FieldLabel, Toggle, Rating } from './Fields'
 import { Btn, DelBtn } from './Button'
@@ -14,7 +12,7 @@ import { SSBadge } from './Badges'
 import { groupName } from '../../lib/supersets'
 import { SmartInput } from './SmartInput'
 import { ChipListInput } from './ChipListInput'
-import { CARDIO_FORMATS } from '../../constants/app'
+import { CARDIO_FORMATS, CARDIO_TYPES, DONATION_TYPES } from '../../constants/app'
 import type {
   EditModalTarget,
   WeightEntry,
@@ -30,7 +28,6 @@ import type {
   SleepQuality,
   LiftSet,
   MobilityExercise,
-  QualityRating,
   MatchResult,
   NewSportFlags,
 } from '../../types'
@@ -436,7 +433,7 @@ function SportForm({ record, onClose }: FormProps<SportEntry>) {
       date,
       sport: sport as SportEntry['sport'],
       withTrainer,
-      quality: quality as QualityRating,
+      quality,
       duration: parseDurationMins(duration) || undefined,
       avgHr: avgHr ? +avgHr : undefined,
       notes,
@@ -500,7 +497,7 @@ function SportForm({ record, onClose }: FormProps<SportEntry>) {
         />
       </div>
 
-      <Rating label="Quality" value={quality} onPick={v => setQuality(v as QualityRating | 0)} />
+      <Rating label="Quality" value={quality} onPick={setQuality} />
 
       {hasCompetitor && (
         <>

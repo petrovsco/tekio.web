@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
-import { today } from '@tekio/core'
+import { today } from '../../lib/day'
 import { fmtDate } from '../../lib/utils'
 import { Card } from './Card'
 import { FIELD_LABEL } from './Input'

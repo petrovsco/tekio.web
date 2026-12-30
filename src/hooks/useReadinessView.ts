@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import type { ReadinessView } from '@tekio/core'
+import type { ReadinessView } from '../types'
 import { useAppStore } from '../store/app'
 import { usePrefs } from '../store/prefs'
 import { useReadinessView, fetchReadinessView, sameInputs } from '../store/readinessView'
