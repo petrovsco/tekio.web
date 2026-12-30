@@ -1,5 +1,5 @@
-import type { QualitySessionRow, WholeBodyQuality } from '@tekio/core'
-import { today } from '@tekio/core'
+import type { QualitySessionRow, WholeBodyQuality } from '../../../types'
+import { today } from '../../../lib/day'
 import { useAppStore } from '../../../store/app'
 import { useSheetView } from '../../../hooks/useSheetView'
 import { loadQualityView } from '../../../lib/db/views'

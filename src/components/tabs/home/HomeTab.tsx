@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { today, lastNightDate, type QualityTile, type WholeBodyQuality } from '@tekio/core'
+import { today, lastNightDate } from '../../../lib/day'
+import type { QualityTile, WholeBodyQuality } from '../../../types'
 import { useHomeViewFor } from '../../../hooks/useHomeView'
 import { useReadinessViewFor } from '../../../hooks/useReadinessView'
 import { GapMap, RAMP } from './GapMap'
@@ -163,7 +164,7 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
           <span className="text-[9px] font-bold tracking-[0.14em] text-ink-3">WHAT IS MISSING</span>
           <span className="text-[9px] text-ink-4">— ranked on the body · worst first</span>
         </div>
-        <GapMap states={view.map.muscles} callouts={view.map.callouts} zeroData={view.zeroData} onPick={m => setSheet({ muscle: m })} planned={planned} />
+        <GapMap zones={view.map.zones} callouts={view.map.callouts} zeroData={view.zeroData} onPick={m => setSheet({ muscle: m })} planned={planned} />
         {/* The day's plan is a layer (RFC 0098): the fill, the callouts, the
             verdict and the line below stay logged work only. */}
         {view.plan && <p className="text-[11px] leading-[1.35] text-ink-2 mt-1 text-pretty">{view.plan.line}</p>}
@@ -254,7 +255,7 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
 
       <Suspense fallback={null}>
         {sheet && ('fold' in sheet
-          ? <FoldSheet kind={sheet.fold} onClose={() => setSheet(null)} />
+          ? <FoldSheet kind={sheet.fold} note={view.folds.find(t => t.kind === sheet.fold)?.logNote ?? null} onClose={() => setSheet(null)} />
           : 'recovery' in sheet
             ? <RecoverySheet {...readiness} onClose={() => setSheet(null)} onOpenProfile={() => { setSheet(null); setTab('Profile', 'readiness') }} />
             : 'quality' in sheet

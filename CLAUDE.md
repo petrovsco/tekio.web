@@ -3,8 +3,8 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 **This is the web app** (app.tekio.fyi), one client of the Tekiō API. Since
-2026-12-20 the API, the reads (`@tekio/core`), the database layer and the
-migrations live in **`petrovsco/tekio`**, and the Android app in
+2026-12-20 the API, the reads, the database layer and the migrations live in
+**`petrovsco/tekio.api`**, and the Android app in
 `petrovsco/tekio.android` (`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`).
 This repo's history up to 2.2.89 was carried over from tekio.
 
@@ -127,6 +127,7 @@ npm run knip         # Dead files, exports and dependencies (knip.jsonc)
 npm run perf         # First-paint bundle size vs the committed baseline (needs a build)
 npm run perf:update  # Re-baseline, deliberately
 npm run perf:startup # Time Home's answer in a real browser (signed in once with -- --sign-in)
+npm run api:types    # Write the API's types at the commit `tekioApi` pins (see below)
 npm run test         # Run all tests once (Vitest)
 npm run test:watch   # Vitest in watch mode
 npm run preview      # Preview production build locally
@@ -151,7 +152,7 @@ that loads when you open a chart costs the first paint nothing. It fails at
 baseline + 5 %. Run `npm run build` first; re-baseline with `perf:update` in the
 same commit as the change that moved the number, and say why.
 [scripts/perf-baseline.json](scripts/perf-baseline.json) is the committed
-record: **322.26 kB first paint** (2026-10-23: the app reads and writes only through the API, so `@supabase/postgrest-js` left it, RFC 0094 step 4) **and 1039 ms to the Home read** (2026-09-08). That
+record: **295.92 kB first paint** (2026-12-30: every screen draws what the API computes, so the reads left the bundle, RFC 0118) **and 1039 ms to the Home read** (2026-09-08). That
 second number is the one doctrine §6 cares about — it is measured after
 `bootstrap()` has returned, not at DOMContentLoaded — and it is wall-clock
 against the live database, so read the trend, not the digit. Home answers only
@@ -167,7 +168,7 @@ lists the two values that change a local run.
 
 ## Architecture
 
-**Stack**: React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4 (via `@tailwindcss/vite` plugin — no `tailwind.config.js`), Zustand 5, the typed API client `@tekio/client`, Recharts, dnd-kit. No router — see *Routing and navigation* below.
+**Stack**: React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4 (via `@tailwindcss/vite` plugin — no `tailwind.config.js`), Zustand 5, `openapi-fetch` for the typed API calls, Recharts, dnd-kit. No router — see *Routing and navigation* below.
 
 ### Accounts
 
@@ -191,15 +192,26 @@ Two Zustand stores:
 - **`useAppStore`** ([src/store/app.ts](src/store/app.ts)) — holds all domain data (weights, bodyweight, cardio, mobility, sports, donations, sleep, sauna, cold) plus CRUD actions and `bootstrap()` which loads everything in parallel on startup. Also owns the global `editModal` and `toast` state.
 - **`usePrefs`** ([src/store/prefs.ts](src/store/prefs.ts)) — controls which sections appear in the drawer menu / home tab, and their sort order. Loaded as part of `bootstrap()`.
 
-### The reads and the API (`petrovsco/tekio`)
+### The reads and the API (`petrovsco/tekio.api`)
 
-The product's reads, the shapes the API answers and the grounded constants come
-from **`@tekio/core`**, and the typed API calls from **`@tekio/client`**: both
-published from tekio at tekio's version and pinned here in `package.json`. A
-change to a read, a constant or a route is made in tekio, released there, and
-reaches this app by raising the pinned version. Any number claiming
-physiological meaning lives in core and is grounded there (`/ground`), never
-here.
+**This app computes no read.** Every figure, colour step and sentence about the
+person's training comes from the API's views, ready to print
+(`tekio.rfcs/rfcs/0118-views-from-the-api.md`). A change to one is made in
+tekio.api and shows here once it is deployed. Any number claiming physiological
+meaning lives there and is grounded there (`/ground`), never here.
+
+**Its types are the API's own.** `npm run api:types` reads the OpenAPI
+description of tekio.api at the commit `tekioApi` names in
+[package.json](package.json) and writes [src/api/schema.ts](src/api/schema.ts),
+and beside it the body map's figure (`bodyMap.json`), whose zones the views name.
+Both are committed; a test fails when they and the pin disagree. To use a new
+route or field: merge it in tekio.api, let it deploy, then
+`npm run api:types -- <commit>`. The app's names for the shapes are in
+[src/types/index.ts](src/types/index.ts). There is no shared package: the two
+that bridged the split, `@petrovsco/tekio-core` and `@petrovsco/tekio-client`,
+are not used since 2.2.106. What the app keeps of its own is what a form does
+while it is typed in: the day ([src/lib/day.ts](src/lib/day.ts)), the sets
+([src/lib/sets.ts](src/lib/sets.ts)) and how a date or a duration is written.
 
 **`/api/*` stays on this origin.** [worker.ts](worker.ts) hands every `/api/*`
 request, unchanged and ungated, to the API's own Worker of the same environment
@@ -210,7 +222,7 @@ it writes to the shared database, as staging does.
 
 ### Data layer (`src/lib/db/`)
 
-One file per domain, and none of them talks to the database: the app reads and writes only through the API. Each file calls `api` from [src/lib/api.ts](src/lib/api.ts), the typed `@tekio/client`, which turns a 400's reason back into a `KnownError`. The opening load ([start.ts](src/lib/db/start.ts)) is one `GET /api/start`, every row in one answer, read again after a Garmin sync and after a lift's first log writes its muscle links. Home, Adaptations and the readiness sheet draw the views the API prints, `GET /api/view/home`, `/api/view/adaptations` and `/api/view/readiness` ([views.ts](src/lib/db/views.ts)): Home's is asked for beside the start, the readiness sheet's once Home shows, Adaptations' when its tab opens, and each again whenever a row or setting it reads changes ([src/store/homeView.ts](src/store/homeView.ts), [src/store/adaptationsView.ts](src/store/adaptationsView.ts), [src/store/readinessView.ts](src/store/readinessView.ts)); Home's muscle and quality sheets draw `/api/view/muscle` and `/api/view/quality`, asked for when they open ([src/hooks/useSheetView.ts](src/hooks/useSheetView.ts)); Cardio's history and chart draw `/api/view/cardio` and `/api/view/cardio/progress` ([src/hooks/useCardioView.ts](src/hooks/useCardioView.ts)), Mobility draws `/api/view/mobility`, Profile `/api/view/profile` and the week sheet's line `/api/view/week`, and all of these keep their last answer in [src/hooks/useKeptView.ts](src/hooks/useKeptView.ts); a view waits for a setting still being written ([src/lib/db/user.ts](src/lib/db/user.ts)), because settings show before they are saved; the day's plan comes with Home's view, asked for again when it changes; the log flows still compute here until they move to views too (`tekio.rfcs/rfcs/0118-views-from-the-api.md`).
+One file per domain, and none of them talks to the database: the app reads and writes only through the API. Each file calls `api` from [src/lib/api.ts](src/lib/api.ts), the typed client ([src/api/client.ts](src/api/client.ts)), which turns a 400's reason back into a `KnownError`. The opening load ([start.ts](src/lib/db/start.ts)) is one `GET /api/start`, every row in one answer, read again after a Garmin sync and after a lift's first log writes its muscle links. Home, Adaptations and the readiness sheet draw the views the API prints, `GET /api/view/home`, `/api/view/adaptations` and `/api/view/readiness` ([views.ts](src/lib/db/views.ts)): Home's is asked for beside the start, the readiness sheet's once Home shows, Adaptations' when its tab opens, and each again whenever a row or setting it reads changes ([src/store/homeView.ts](src/store/homeView.ts), [src/store/adaptationsView.ts](src/store/adaptationsView.ts), [src/store/readinessView.ts](src/store/readinessView.ts)); Home's muscle and quality sheets draw `/api/view/muscle` and `/api/view/quality`, asked for when they open ([src/hooks/useSheetView.ts](src/hooks/useSheetView.ts)); Cardio's history and chart draw `/api/view/cardio` and `/api/view/cardio/progress` ([src/hooks/useCardioView.ts](src/hooks/useCardioView.ts)), Mobility draws `/api/view/mobility`, Profile `/api/view/profile` and the week sheet's line `/api/view/week`; Weights and the muscle sheet's log flow draw `/api/view/weights`, `/lifts` (what a typed name is matched against, [src/lib/liftNames.ts](src/lib/liftNames.ts)), `/lift` and `/muscle/lifts`, and ask `POST /api/view/one-rep-max` and `/finish` about the sets on the form ([src/hooks/useWeightsView.ts](src/hooks/useWeightsView.ts)); all of these keep their last answer in [src/hooks/useKeptView.ts](src/hooks/useKeptView.ts); a view waits for a setting still being written ([src/lib/db/user.ts](src/lib/db/user.ts)), because settings show before they are saved; the day's plan comes with Home's view, asked for again when it changes. What the app still works out itself is what a form shows while it is typed in, such as a set's problem or a pace (`tekio.rfcs/rfcs/0118-views-from-the-api.md`).
 
 ### No programs, no cycle
 

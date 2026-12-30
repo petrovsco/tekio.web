@@ -1,4 +1,4 @@
-import { today } from '@tekio/core'
+import { today } from '../../lib/day'
 import { fmtDate, addDays } from '../../lib/utils'
 import { weekDays, weekRange, dayMark, type DayMark, type WeekItem, type WeekKind } from '../../lib/week'
 import { Icon } from './Icon'

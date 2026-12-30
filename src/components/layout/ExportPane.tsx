@@ -4,7 +4,7 @@ import { Btn } from '../ui/Button'
 import { Inp } from '../ui/Input'
 import { Modal } from '../ui/Modal'
 import { Toggle } from '../ui/Fields'
-import { today } from '@tekio/core'
+import { today } from '../../lib/day'
 
 interface ExportPaneProps {
   onClose: () => void

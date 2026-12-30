@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import type { ProfileView } from '@tekio/core'
+import type { ProfileView } from '../types'
 import { loadProfileView } from '../lib/db/views'
 import { useAppStore } from '../store/app'
 import { usePrefs } from '../store/prefs'

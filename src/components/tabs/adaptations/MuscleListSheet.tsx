@@ -1,4 +1,4 @@
-import type { MuscleQuality, QualityMap } from '@tekio/core'
+import type { MuscleQuality, QualityMap } from '../../../types'
 import { BottomSheet, SheetHeader } from '../home/BottomSheet'
 import { RAMP } from '../home/GapMap'
 import { QUALITY_SHORT } from './labels'

@@ -3,7 +3,7 @@ import type { PlannedSession } from '../types'
 import { planChips, planTitle } from '../components/tabs/plans/planText'
 
 // RFC 0104: how a cardio or mobility plan reads on its card. Reading plans
-// back from their table is tested in tekio, beside @tekio/db.
+// back from their table is tested in tekio.api, beside its database layer.
 
 describe('planned sessions (RFC 0104)', () => {
   it('prints a cardio plan\'s target and a mobility plan\'s stretches', () => {

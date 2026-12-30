@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { HomeView, ReadRows } from '@tekio/core'
+import type { HomeView } from '../types'
+import type { ReadRows } from '../hooks/useReadRows'
 import { loadHomeView } from '../lib/db/views'
 import { reportError } from '../lib/errorReport'
 

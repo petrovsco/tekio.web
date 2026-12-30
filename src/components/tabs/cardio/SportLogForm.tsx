@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useAppStore } from '../../../store/app'
-import { today } from '@tekio/core'
+import { today } from '../../../lib/day'
 import { parseDurationMins, uniqSorted, formatDurationMins } from '../../../lib/utils'
 import { Inp, FIELD_LABEL } from '../../ui/Input'
 import { Btn } from '../../ui/Button'
 import { FieldLabel, Toggle, Rating } from '../../ui/Fields'
 import { SmartInput } from '../../ui/SmartInput'
 import { ChipListInput } from '../../ui/ChipListInput'
-import type { QualityRating, MatchResult, NewSportFlags, PlannedSession } from '../../../types'
+import type { MatchResult, NewSportFlags, PlannedSession } from '../../../types'
 
 const RESULTS: { value: MatchResult; label: string }[] = [
   { value: 'win', label: 'Win' },
@@ -73,7 +73,7 @@ export function SportLogForm({ plan, onLogged }: {
         sport: sport.trim(),
         date,
         withTrainer,
-        quality: quality as QualityRating,
+        quality,
         duration: parseDurationMins(duration) || undefined,
         avgHr: avgHr ? +avgHr : undefined,
         notes,
@@ -158,7 +158,7 @@ export function SportLogForm({ plan, onLogged }: {
         </div>
         {/* Squares, not stars: a star has to be filled with a colour to read,
             and §1 has none to spend (decided in roadmap 026). */}
-        <Rating label="Quality" value={quality} onPick={v => setQuality(v as QualityRating | 0)} />
+        <Rating label="Quality" value={quality} onPick={setQuality} />
         {hasCompetitor && (
           <>
             <div>

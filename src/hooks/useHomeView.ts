@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import type { HomeView } from '@tekio/core'
+import type { HomeView } from '../types'
 import { useAppStore } from '../store/app'
 import { useHomeView, fetchHomeView, keyOf } from '../store/homeView'
 import { useReadRows } from './useReadRows'

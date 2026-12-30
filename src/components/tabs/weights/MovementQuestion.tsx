@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Chip } from '../../ui/Chip'
 import { FIELD_LABEL } from '../../ui/Input'
-import { MOVEMENT_AREAS } from '../../../constants/movementQuestion'
-import type { PatternKey } from '@tekio/core/catalogue'
+import type { MovementArea, PatternKey } from '../../../types'
 
 /**
  * RFC 0074: asked only for a name nothing knows — not on file, not an alias,
@@ -12,7 +11,9 @@ import type { PatternKey } from '@tekio/core/catalogue'
  * `onTimed`, it also asks whether the lift is counted in reps or held for time
  * (RFC 0107); the answer sticks from the lift's first logged set.
  */
-export function MovementQuestion({ value, onChange, thumb, timed, onTimed }: {
+export function MovementQuestion({ areas, value, onChange, thumb, timed, onTimed }: {
+  /** The choices, as the API lists them. */
+  areas: MovementArea[]
   value: PatternKey | null
   onChange: (pattern: PatternKey | null) => void
   timed?: boolean
@@ -21,8 +22,8 @@ export function MovementQuestion({ value, onChange, thumb, timed, onTimed }: {
   thumb?: boolean
 }) {
   const [picked, setPicked] = useState<string | null>(null)
-  const area = picked ?? MOVEMENT_AREAS.find(a => a.choices.some(c => c.pattern === value))?.label ?? null
-  const choices = MOVEMENT_AREAS.find(a => a.label === area)?.choices ?? []
+  const area = picked ?? areas.find(a => a.choices.some(c => c.pattern === value))?.label ?? null
+  const choices = areas.find(a => a.label === area)?.choices ?? []
 
   return (
     <div className="flex flex-col gap-2 px-2.5 py-2 bg-hairline rounded-[3px]">
@@ -33,7 +34,7 @@ export function MovementQuestion({ value, onChange, thumb, timed, onTimed }: {
         </span>
       </div>
       <div className="flex flex-wrap gap-1">
-        {MOVEMENT_AREAS.map(a => (
+        {areas.map(a => (
           <Chip
             key={a.label}
             small={!thumb}

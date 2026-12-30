@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import type { MobilityView } from '@tekio/core'
+import type { MobilityView } from '../types'
 import { loadMobilityView } from '../lib/db/views'
 import { useAppStore } from '../store/app'
 import { usePrefs } from '../store/prefs'

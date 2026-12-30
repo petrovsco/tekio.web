@@ -18,9 +18,10 @@ import type {
   CheckInAnswers,
   PlannedExercise,
   PlannedSession,
+  AdaptationTargetMap, PatternKey,
 } from '../types'
 import { loadStart } from '../lib/db/start'
-import type { AdaptationTargetMap } from '@tekio/core'
+import { today, lastNightDate } from '../lib/day'
 import {
   saveWeightEntry,
   deleteWeightEntry,
@@ -40,12 +41,10 @@ import { saveMorningHrv, saveCheckIn } from '../lib/db/readiness'
 import { savePlan, updatePlan, patchPlans, markPlanLogged, deletePlan, pruneMissedPlans } from '../lib/db/plans'
 import { saveSessionPlan, updateSessionPlan, markSessionPlanLogged, deleteSessionPlan, type SessionPlanPatch } from '../lib/db/sessionPlans'
 import { usePrefs } from './prefs'
-import { today, lastNightDate } from '@tekio/core'
 import { fetchHomeView, useHomeView } from './homeView'
 import { startOfWeek } from '../lib/utils'
 import { breadcrumb, reportError, type ErrorReport } from '../lib/errorReport'
 import type { LiftSet } from '../types'
-import type { PatternKey } from '@tekio/core/catalogue'
 
 interface AppStore extends AppState {
   loading: boolean

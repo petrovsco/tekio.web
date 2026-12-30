@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react'
-import type { CardioProgressView, CardioView } from '@tekio/core'
+import type { CardioProgressView, CardioView } from '../types'
 import { loadCardioProgress, loadCardioView } from '../lib/db/views'
 import { useAppStore } from '../store/app'
 import { usePrefs } from '../store/prefs'
 import type { Lens } from '../components/tabs/cardio/lens'
-import { useHrMax } from './useHrMax'
 import { useKeptView } from './useKeptView'
 
 /** Cardio's history as the API prints it, asked for again when a session or
@@ -12,8 +11,9 @@ import { useKeptView } from './useKeptView'
 export function useCardioView(date: string) {
   const cardio = useAppStore(s => s.cardio)
   const sports = useAppStore(s => s.sports)
-  const hrMax = useHrMax()
-  const from = useMemo(() => ({ cardio, sports, hrMax }), [cardio, sports, hrMax])
+  const hrMaxStored = usePrefs(s => s.hrMaxStored)
+  const birthDate = usePrefs(s => s.birthDate)
+  const from = useMemo(() => ({ cardio, sports, hrMaxStored, birthDate }), [cardio, sports, hrMaxStored, birthDate])
   return useKeptView<CardioView>(`cardio|${date}`, from, useCallback(() => loadCardioView(date), [date]))
 }
 
