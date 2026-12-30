@@ -1,8 +1,8 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { today, type MuscleQuality, type WholeBodyQuality } from '@tekio/core'
+import { today } from '../../lib/day'
 import { prefetchChunks, whileReloading } from '../../lib/staleChunk'
 import { useAdaptationsViewFor } from '../../hooks/useAdaptationsView'
-import type { Adaptation } from '../../types'
+import type { Adaptation, MuscleQuality, WholeBodyQuality } from '../../types'
 import { Btn } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { ReadFailed } from '../ui/ReadFailed'
@@ -131,7 +131,7 @@ export function AdaptationsTab({ setTab, initialMuscle }: AdaptationsTabProps) {
 
       <Suspense fallback={null}>
         {sheet && ('rx' in sheet
-          ? <RxSheet quality={sheet.rx} onClose={() => setSheet(null)} />
+          ? <RxSheet principle={view.howTo.principle} credit={view.howTo.credit} how={view.howTo.qualities[sheet.rx]} onClose={() => setSheet(null)} />
           : 'list' in sheet
             ? (
               <MuscleListSheet

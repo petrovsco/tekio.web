@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import type { LiftsView } from '@tekio/core/catalogue'
+import type { LiftsView } from '../types'
 import { liftNames } from '../lib/liftNames'
 
 const view: LiftsView = {

@@ -1,5 +1,4 @@
-import type { PlannedSession } from '../../types'
-import type { SessionPlanPatch } from '@tekio/core'
+import type { PlannedSession, SessionPlanPatch } from '../../types'
 import { api, body, done } from '../api'
 
 // ── Planned sessions (planned_sessions, RFC 0104) ────────────────────────────

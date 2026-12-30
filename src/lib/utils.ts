@@ -1,9 +1,29 @@
-import { today, daysBetween, type WeekStartDay } from '@tekio/core'
+import type { WeekStartDay } from '../types'
+import { today, daysBetween } from './day'
 
 /** The distinct values of `xs`, sorted. The picker lists, the type chips and
  *  every autocomplete are derived this way — nine call sites wrote it inline. */
 export function uniqSorted(xs: string[]): string[] {
   return [...new Set(xs)].sort()
+}
+
+/**
+ * Groups `rows` by `key`, in first-seen key order; `value` maps each row into
+ * its group (identity by default).
+ */
+export function groupBy<T, V = T>(
+  rows: Iterable<T>,
+  key: (row: T) => string,
+  value?: (row: T) => V,
+): Map<string, V[]> {
+  const out = new Map<string, V[]>()
+  for (const row of rows) {
+    const v = (value ? value(row) : row) as V
+    const arr = out.get(key(row))
+    if (arr) arr.push(v)
+    else out.set(key(row), [v])
+  }
+  return out
 }
 
 // ─── Dates on screen ─────────────────────────────────────────────────────────

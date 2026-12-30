@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAppStore } from '../../../store/app'
-import { today, toSetStr, parseSets, setsProblem, isTimedSet, type SetStr } from '@tekio/core'
+import { today } from '../../../lib/day'
+import { toSetStr, parseSets, setsProblem, isTimedSet, type SetStr } from '../../../lib/sets'
 import { BottomSheet } from '../home/BottomSheet'
 import { Inp, SelEl, FIELD_LABEL } from '../../ui/Input'
 import { Btn } from '../../ui/Button'

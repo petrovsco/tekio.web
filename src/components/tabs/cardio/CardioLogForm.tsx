@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useAppStore } from '../../../store/app'
-import { today, CARDIO_TYPES } from '@tekio/core'
+import { today } from '../../../lib/day'
 import { parseDurationMins, calcPace, formatDurationMins } from '../../../lib/utils'
-import { CARDIO_FORMATS } from '../../../constants/app'
+import { CARDIO_FORMATS, CARDIO_TYPES } from '../../../constants/app'
 import { Inp, SelEl } from '../../ui/Input'
 import { Toggle } from '../../ui/Fields'
 import { Btn } from '../../ui/Button'
-import { useHrMax } from '../../../hooks/useHrMax'
 import type { CardioType, CardioFormat, PlannedSession } from '../../../types'
 
 /** A planned type the select knows, or the default: an agent may have written
@@ -19,11 +18,12 @@ const knownType = (name?: string): CardioType =>
  * plan); `onLogged` hears the saved entry's id, so the plan can be ticked
  * (RFC 0104). The numbers typed may differ from the plan's targets.
  */
-export function CardioLogForm({ plan, onLogged }: {
+export function CardioLogForm({ plan, typedHrNote, onLogged }: {
   plan?: PlannedSession | null
+  /** Why a typed heart rate is not read, in the API's words; none when it is. */
+  typedHrNote?: string | null
   onLogged?: (entryId: string) => Promise<void>
 } = {}) {
-  const hrMax = useHrMax()
   const [type, setType] = useState<CardioType>(knownType(plan?.name))
   const [date, setDate] = useState(today())
   const [duration, setDuration] = useState(plan?.duration ? formatDurationMins(plan.duration) : '')
@@ -126,10 +126,8 @@ export function CardioLogForm({ plan, onLogged }: {
               it is not read, and the fix lives on the Profile — said here,
               where the question came up (P1, roadmap 060). An intervals row's
               typed HR is not read either way, so no hint there. */}
-          {avgHr && hrMax == null && format !== 'intervals' && (
-            <p className="text-[11px] text-ink-2 mt-1">
-              Not read yet — add your birth date in Profile to read it against your max heart rate.
-            </p>
+          {avgHr && typedHrNote && format !== 'intervals' && (
+            <p className="text-[11px] text-ink-2 mt-1">{typedHrNote}</p>
           )}
         </div>
         {/* Tapping the chosen format again clears it: "not stated" is a real

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ProfileView } from '@tekio/core'
+import type { ProfileView } from '../../../types'
 import { usePrefs } from '../../../store/prefs'
 import { Card, SecTitle } from '../../ui/Card'
 import { ReadFailed } from '../../ui/ReadFailed'

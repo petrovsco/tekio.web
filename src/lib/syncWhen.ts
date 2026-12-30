@@ -1,4 +1,4 @@
-import { daysBetween } from '@tekio/core'
+import { daysBetween } from './day'
 import { fmtDate } from './utils'
 
 // The time on Home's "Garmin · 08:02" line (RFC 0110), on the phone's clock.

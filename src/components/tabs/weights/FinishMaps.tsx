@@ -1,4 +1,4 @@
-import type { FinishView } from '@tekio/core'
+import type { FinishView } from '../../../types'
 import { GapMap } from '../home/GapMap'
 
 /** Before and after, side by side, and the sets each reached muscle gains

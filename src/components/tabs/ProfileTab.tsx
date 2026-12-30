@@ -5,7 +5,7 @@ import { Inp } from '../ui/Input'
 import { Btn } from '../ui/Button'
 import { ReadFailed } from '../ui/ReadFailed'
 import { useProfileView } from '../../hooks/useProfileView'
-import { today } from '@tekio/core'
+import { today } from '../../lib/day'
 import { ReadinessMethodCard } from './profile/ReadinessMethodCard'
 
 // Profile is who is using the app: the body the reads are computed for, and

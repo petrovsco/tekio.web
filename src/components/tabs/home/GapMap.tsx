@@ -1,6 +1,6 @@
 import { useId, type MouseEvent } from 'react'
-import { BODY_MAP, type MapCallout, type ZoneFill } from '@tekio/core'
-import { HALF, MIRROR, ABS_LINES, FRONT_ZONES, BACK_ZONES, type Zone } from './BodyMap'
+import type { MapCallout, ZoneFill } from '../../../types'
+import { BODY_MAP, HALF, MIRROR, ABS_LINES, FRONT_ZONES, BACK_ZONES, type Zone } from './BodyMap'
 
 // The T1 "what is missing" read (design-system §§1, 4): the anatomical figure
 // recoloured by the SIGNAL stimulus ramp, a white 45° hatch for muscles still
@@ -10,7 +10,7 @@ import { HALF, MIRROR, ABS_LINES, FRONT_ZONES, BACK_ZONES, type Zone } from './B
 /** Stimulus ramp by share of the window target — ink accumulates like work.
  *  Shared with the Adaptations drill-down's effort spectrum (roadmap 031) so a
  *  session band and a muscle fill are read on one scale. The step for a share
- *  is `rampStep` in @tekio/core. */
+ *  comes with the view, as every band does. */
 export const RAMP = ['#ececea', '#c9c9c7', '#8f8f8f', '#1f1f1f'] as const
 /** Everything sits here on a day with no data at all. */
 export const NO_DATA = '#eeeeec'
@@ -33,7 +33,7 @@ interface PlacedCallout {
   major: boolean
 }
 
-/** The ranked callouts (`mapCallouts`, @tekio/core) → positions on the map.
+/** The ranked callouts (the view's) → positions on the map.
  *  Labels on the same side are nudged apart; the leader line follows. */
 function placeCallouts(callouts: MapCallout[]): PlacedCallout[] {
   const placed = callouts.filter(c => ANCHORS[c.muscle]).map(c => {

@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { setsProblem, liftSetProblem, parseSets, toSetStr, fmtSet } from '@tekio/core'
+import { setsProblem, liftSetProblem, parseSets, toSetStr, fmtSet } from '../lib/sets'
 import { isSetPR } from '../lib/utils'
 
-// Set validation itself is tested in tekio, beside @tekio/core; this reads
-// how the app's own helpers treat a hold.
+// What a form says of its sets while they are typed; the API checks them again.
 describe('a hold is measured in seconds (RFC 0107)', () => {
   it('stores a timed row as one rep held for its seconds, with an empty load as bodyweight', () => {
     expect(parseSets([{ weight: '', reps: '45' }, { weight: '10', reps: '30' }], 2, true))

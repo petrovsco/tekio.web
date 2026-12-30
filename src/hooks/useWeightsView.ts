@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
-import { isTimedSet, type FinishLift, type FinishView, type LiftSet, type OneRepMaxView, type WeightsView } from '@tekio/core'
-import type { LiftsView, LiftView, MuscleLiftsView } from '@tekio/core/catalogue'
+import { isTimedSet } from '../lib/sets'
+import type { FinishLift, FinishView, LiftSet, OneRepMaxView, WeightsView, LiftsView, LiftView, MuscleLiftsView } from '../types'
 import {
   loadFinishView, loadLiftsView, loadLiftView, loadMuscleLifts, loadOneRepMax, loadWeightsView,
 } from '../lib/db/views'

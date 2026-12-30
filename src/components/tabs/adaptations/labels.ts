@@ -1,15 +1,20 @@
-import type { MuscleQuality } from '@tekio/core'
+import type { Adaptation, MuscleQuality } from '../../../types'
 
 // Editorial short names for the Adaptations drill-down (roadmap 031). Home's
 // whole-body tiles already say VO₂MAX / ANAEROBIC / ENDURANCE and its muscle
 // sheet says MUSC. END — these are the same words so the two reads rhyme.
 
-/** Uppercase labels for controls, band headings and sheet titles: in
- *  @tekio/core, because the views print them too. */
-export { QUALITY_SHORT } from '@tekio/core'
-
-// The running-prose names and the coverage sentence (`coverageLine`,
-// `coverageParts`) moved to @tekio/core, so the phone apps print them too.
+/** Uppercase labels for controls, band headings and sheet titles; the API's
+ *  views print the same words. */
+export const QUALITY_SHORT: Record<Adaptation, string> = {
+  power: 'POWER',
+  strength: 'STRENGTH',
+  hypertrophy: 'HYPERTROPHY',
+  muscular_endurance: 'MUSC. END',
+  anaerobic_capacity: 'ANAEROBIC',
+  vo2max: 'VO₂MAX',
+  endurance: 'ENDURANCE',
+}
 
 /** The segmented control's order — the force–velocity continuum, fastest first
  *  (031 §7 decision 3), not MUSCLE_QUALITIES' declaration order. */

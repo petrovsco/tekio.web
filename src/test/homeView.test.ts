@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import type { HomeView, PlannedExercise } from '@tekio/core'
+import type { HomeView, PlannedExercise } from '../types'
 
 const answers: Array<{ resolve: (v: HomeView) => void; reject: (e: unknown) => void }> = []
 vi.mock('../lib/db/views', () => ({

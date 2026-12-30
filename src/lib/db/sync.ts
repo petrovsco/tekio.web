@@ -1,6 +1,6 @@
 // Garmin sync runs (RFC 0110), read and asked for through the API (RFC 0094
-// step 4), which runs the same calls in @tekio/db.
-import type { SyncRun } from '@tekio/core'
+// step 4), which holds the calls.
+import type { SyncRun } from '../../types'
 import { api, body } from '../api'
 
 export type { SyncRun }

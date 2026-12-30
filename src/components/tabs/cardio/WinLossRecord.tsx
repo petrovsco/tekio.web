@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { TIME_FRAMES, type CardioProgressView, type TimeFrame } from '@tekio/core'
+import { TIME_FRAMES } from '../../../constants/app'
+import type { CardioProgressView, TimeFrame } from '../../../types'
 import { MICRO_LABEL } from '../../ui/Badges'
 import { SelEl } from '../../ui/Input'
 

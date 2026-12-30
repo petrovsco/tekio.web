@@ -8,6 +8,10 @@
 
   "project": ["src/**/*.{ts,tsx}"],
 
+  // Generated from the API's description (`npm run api:types`), so it names
+  // more than the app reads.
+  "ignore": ["src/api/schema.ts"],
+
   // "duplicates" reports two exported names resolving to one value. Its only
   // finding here is `DELOAD_WEEK = CYCLE` in constants/app.ts, and that alias is
   // correct: the two are one value but two claims the grounding inventory tracks

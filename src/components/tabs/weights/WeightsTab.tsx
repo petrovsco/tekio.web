@@ -1,10 +1,9 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { XAxis, YAxis, Tooltip, Line } from 'recharts'
 import { useAppStore } from '../../../store/app'
-import {
-  today, toSetStr, toLiftSet, parseSets, setsProblem, liftSetProblem, rowFilled, fmtSet,
-  isTimedSet, type LiftRun, type SetStr, normaliseExerciseName,
-} from '@tekio/core'
+import { today } from '../../../lib/day'
+import { toSetStr, toLiftSet, parseSets, setsProblem, liftSetProblem, rowFilled, fmtSet, isTimedSet, type SetStr } from '../../../lib/sets'
+import { normaliseExerciseName } from '../../../lib/liftNames'
 import { isSetPR, uniqSorted, fmtDate } from '../../../lib/utils'
 import {
   useFinishView, useLiftNames, useLiftView, useOneRepMax, useWeightsView,
@@ -23,8 +22,7 @@ import { Modal } from '../../ui/Modal'
 import { CHART, CHART_LINE, CHART_AXIS, CHART_TOOLTIP, hoverDot } from '../../ui/chart'
 import { ChartFrame } from '../../ui/ChartFrame'
 import { ReadFailed } from '../../ui/ReadFailed'
-import type { PlannedExercise, LiftSet } from '../../../types'
-import type { LiftFill, PatternKey } from '@tekio/core/catalogue'
+import type { PlannedExercise, LiftSet, LiftRun, LiftFill, PatternKey } from '../../../types'
 import { MovementQuestion } from './MovementQuestion'
 import { FinishMaps } from './FinishMaps'
 import { PlanCard } from './PlanCard'

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ReadinessView } from '@tekio/core'
+import type { ReadinessView } from '../types'
 import { loadReadinessView } from '../lib/db/views'
 import { reportError } from '../lib/errorReport'
 
