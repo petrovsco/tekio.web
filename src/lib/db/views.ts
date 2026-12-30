@@ -1,4 +1,4 @@
-import type { HomeView } from '@tekio/core'
+import type { AdaptationsView, HomeView } from '@tekio/core'
 import { api, body } from '../api'
 
 // What Home prints, computed by the API (RFC 0118 step 1): the same answer the
@@ -9,3 +9,9 @@ export const loadHomeView = (date: string, lastNight: string): Promise<HomeView>
   // The description types the view's fields from the core types; the API's
   // schema is held to `HomeView` itself.
   body(api.GET('/api/view/home', { params: { query: { date, lastNight } } })) as Promise<HomeView>
+
+// What Adaptations prints (RFC 0118 step 2): its header, a map for each of the
+// four muscle-linked qualities and the effort spectrum, in one answer, so
+// switching the quality asks nothing more.
+export const loadAdaptationsView = (date: string): Promise<AdaptationsView> =>
+  body(api.GET('/api/view/adaptations', { params: { query: { date } } })) as Promise<AdaptationsView>
