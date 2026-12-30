@@ -1,0 +1,57 @@
+# Every push to develop: the checks and the build, then an upload to
+# https://stg-app.tekio.fyi. Production is uploaded by hand at a release.
+name: Staging
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. Of those that wait only the newest stays.
+concurrency:
+  group: staging
+
+jobs:
+  # One job, not a build that hands its files to another: this repository is
+  # public, so anybody could download them, and the app is closed. The Cloudflare
+  # key is given to the upload step alone.
+  staging:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      # A build without them would open to an app that reaches no account.
+      - name: The two Supabase values are set
+        run: '[ -n "$URL" ] && [ -n "$KEY" ]'
+        env:
+          URL: ${{ secrets.VITE_SUPABASE_URL }}
+          KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      - run: npm run build
+        env:
+          VITE_ENV: staging
+          VITE_NOINDEX: 'true'
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      # The key can change this one Worker and nothing else.
+      - run: npx wrangler deploy --env staging --message "$GITHUB_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: The app is up, and closed to whoever has no password
+        run: |
+          for try in 1 2 3 4 5 6; do
+            sleep 5
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://stg-app.tekio.fyi/ || true)
+            [ "$code" = 401 ] && exit 0
+          done
+          echo "expected 401, got $code"; exit 1
