@@ -27,6 +27,30 @@ export type Account = Awaited<ReturnType<typeof loadAccount>>
 export const endDevice = (id: string) => done(api.DELETE('/api/auth/v1/account/sessions/{id}', { params: { path: { id } } }))
 export const endOtherDevices = () => done(api.DELETE('/api/auth/v1/account/sessions'))
 
+/** "Is it you?": emails a code to the account's own address. The API asks for
+ *  it by refusing a change with FRESH_SIGN_IN_NEEDED; the right answer lets this
+ *  device change the account for 10 minutes. */
+export const sendConfirmCode = async (): Promise<string> => (await body(api.POST('/api/auth/v1/account/confirm'))).id
+export const confirmItIsMe = (id: string, code: string) =>
+  done(api.POST('/api/auth/v1/account/confirm/{id}', { params: { path: { id } }, body: { code } }))
+
+/** Emails a code to the address the account should move to. */
+export const sendChangeCode = async (email: string): Promise<string> =>
+  (await body(api.POST('/api/auth/v1/account/email', { body: { email } }))).id
+/** Moves the account there, and signs every other device out. */
+export const changeEmail = (id: string, code: string) =>
+  done(api.POST('/api/auth/v1/account/email/{id}', { params: { path: { id } }, body: { code } }))
+
+/** Deletes the account and every row in it, and what this browser kept. */
+export async function deleteAccount(): Promise<void> {
+  await done(api.DELETE('/api/auth/v1/account'))
+  try { localStorage.clear() } catch { /* nothing kept, then */ }
+}
+
+/** "It was not me", with the key from an email's link. Returns the address the
+ *  account has from now on. */
+export const undo = async (key: string): Promise<string> => (await body(api.POST('/api/auth/v1/undo', { body: { key } }))).email
+
 const CHECK_EVERY_MS = 5 * 60_000
 let checkedAt = 0
 
