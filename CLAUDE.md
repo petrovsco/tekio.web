@@ -76,10 +76,14 @@ with the commit. Patch bumps are not tagged.
 | Branch | URL | Worker | Uploaded by |
 |---|---|---|---|
 | `master` | https://app.tekio.fyi | `tekio-web` | hand, at a release |
-| `develop` | https://stg-app.tekio.fyi | `tekio-web-staging` | every push, [staging.yml](.github/workflows/staging.yml) |
+| `develop` | https://stg-app.tekio.fyi | `tekio-web-staging` | every push, by Cloudflare |
 
 [wrangler.jsonc](wrangler.jsonc) describes both. Their addresses are set by hand
-and never stand in that file. A green "Staging" run means the push is live there.
+and never stand in that file. Cloudflare builds `develop` itself: the branch, the
+commands and the build's values, the two Supabase ones among them, are at the
+Worker, under Settings > Builds, not in this repository. A green "Workers Builds"
+check on the commit means the push is live there. Other branches get no preview,
+because the repository is public.
 A release uploads a clean `master` by hand, after the API's:
 
 ```bash
