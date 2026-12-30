@@ -1,13 +1,15 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../../../store/app'
 import {
-  homeRead, homeView, today, lastNightDate, MUSCLE_WINDOW_DAYS, muscleShort, joinNames, type QualityTile,
+  homeRead, today, lastNightDate, MUSCLE_WINDOW_DAYS, muscleShort, joinNames, type QualityTile,
 } from '@tekio/core'
 import { useReadRows } from '../../../hooks/useReadRows'
+import { useHomeViewFor } from '../../../hooks/useHomeView'
 import { GapMap, RAMP } from './GapMap'
 import { prefetchChunks, whileReloading } from '../../../lib/staleChunk'
 import type { planPreview as PlanPreviewFn } from '../../../lib/planPreview'
 import { Icon } from '../../ui/Icon'
+import { Btn } from '../../ui/Button'
 import { SyncLine } from './SyncLine'
 import { ReadinessGauge } from './ReadinessGauge'
 import type { FoldKind } from './FoldSheet'
@@ -43,7 +45,6 @@ const TILE_EDGE: Record<QualityTile['edge'], string> = {
 
 export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => void }) {
   const weights = useAppStore(s => s.weights)
-  const bodyweight = useAppStore(s => s.bodyweight)
   const exerciseMuscles = useAppStore(s => s.exerciseMuscles)
   const muscleGroups = useAppStore(s => s.muscleGroups)
 
@@ -60,15 +61,14 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
     )
   }
 
-  // The fused Home read, one call shared with the API (RFC 0094 step 2b), and
-  // what Home prints of it, the same view the phone apps draw (RFC 0096).
+  // What Home prints, as the API computes it: the same view the phone apps
+  // draw (RFC 0118 step 1). The fused read itself still runs here for what the
+  // sheets explain and the plan line, until those move to views too.
   const rows = useReadRows()
   const date = today()
   const home = useMemo(() => homeRead(rows, date), [rows, date])
-  const lastNight = lastNightDate()
-  const view = useMemo(() => homeView(home, rows, lastNight, bodyweight[0] ?? null), [home, rows, lastNight, bodyweight])
-  const { muscles: states, gaps, readiness: sys, coverage } = home
-  const { readiness: card, qualities: missing } = view
+  const { view, failed, retry } = useHomeViewFor(date, lastNightDate())
+  const { gaps, readiness: sys, coverage } = home
 
   // RFC 0098's layer: today's open plan as an outline and one line. The fill,
   // the callouts, the verdict and the line above stay logged work only.
@@ -95,15 +95,33 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
       : `Today's plan reaches no gap. ${after}`
   }, [preview, gaps])
 
+  const header = (
+    <div className="flex items-center pb-2">
+      <span className="text-[15px] font-bold tracking-[0.14em]">TEKIŌ</span>
+      <SyncLine />
+    </div>
+  )
+  // Nothing is drawn from a guess: until the API answers, the header alone;
+  // with no answer, the reason and a way to ask again.
+  if (!view) {
+    return (
+      <div className="text-ink">
+        {header}
+        {failed && (
+          <div className="mt-6">
+            <p className="text-xs leading-[1.4] text-ink-2">Home could not be read from the server.</p>
+            <Btn small onClick={retry} className="mt-2">Try again</Btn>
+          </div>
+        )}
+      </div>
+    )
+  }
+  const { readiness: card, qualities: missing } = view
   const gated = card.gated
 
   return (
     <div className="text-ink" onPointerDown={prefetch}>
-      {/* Header */}
-      <div className="flex items-center pb-2">
-        <span className="text-[15px] font-bold tracking-[0.14em]">TEKIŌ</span>
-        <SyncLine />
-      </div>
+      {header}
 
       {/* Verdict — readiness gates the instruction; the sub names the top gap */}
       <div className="flex items-center gap-2 mb-1.5">
@@ -187,7 +205,7 @@ export function HomeTab({ setTab }: { setTab: (t: string, muscle?: string) => vo
           <span className="text-[9px] font-bold tracking-[0.14em] text-ink-3">WHAT IS MISSING</span>
           <span className="text-[9px] text-ink-4">— ranked on the body · worst first</span>
         </div>
-        <GapMap states={states} callouts={view.map.callouts} zeroData={view.zeroData} onPick={m => setSheet({ muscle: m })} planned={preview?.reached} />
+        <GapMap states={view.map.muscles} callouts={view.map.callouts} zeroData={view.zeroData} onPick={m => setSheet({ muscle: m })} planned={preview?.reached} />
         {planLine && <p className="text-[11px] leading-[1.35] text-ink-2 mt-1 text-pretty">{planLine}</p>}
         {/* the seven qualities by name — the sentence the Adaptations header
             prints, from one helper (062). Power is one name in it, not a line

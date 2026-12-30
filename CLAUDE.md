@@ -210,7 +210,7 @@ it writes to the shared database, as staging does.
 
 ### Data layer (`src/lib/db/`)
 
-One file per domain, and none of them talks to the database: the app reads and writes only through the API. Each file calls `api` from [src/lib/api.ts](src/lib/api.ts), the typed `@tekio/client` sending the session's token, which turns a 400's reason back into a `KnownError`. The opening load ([start.ts](src/lib/db/start.ts)) is one `GET /api/start`, every row in one answer, read again after a Garmin sync and after a lift's first log writes its muscle links.
+One file per domain, and none of them talks to the database: the app reads and writes only through the API. Each file calls `api` from [src/lib/api.ts](src/lib/api.ts), the typed `@tekio/client` sending the session's token, which turns a 400's reason back into a `KnownError`. The opening load ([start.ts](src/lib/db/start.ts)) is one `GET /api/start`, every row in one answer, read again after a Garmin sync and after a lift's first log writes its muscle links. Home draws the view the API prints, `GET /api/view/home` ([views.ts](src/lib/db/views.ts)), asked for beside the start and again whenever a row it reads changes ([src/store/homeView.ts](src/store/homeView.ts)); the sheets behind it still compute their reads here until they move to views too (`tekio.rfcs/rfcs/0118-views-from-the-api.md`).
 
 ### No programs, no cycle
 
