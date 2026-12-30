@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { today } from '@tekio/core'
 import { useAppStore } from '../../store/app'
 import { usePrefs } from '../../store/prefs'
 import { fmtDate, startOfWeek, addDays } from '../../lib/utils'
-import { weekDays, weekRange, moveTargets, openLiftsAhead, type WeekItem, type WeekKind } from '../../lib/week'
-import { planPreview } from '@tekio/core/catalogue'
+import { weekDays, weekRange, moveTargets, type WeekItem, type WeekKind } from '../../lib/week'
 import { useWeekItems } from '../../hooks/useWeekItems'
+import { useWeekView } from '../../hooks/useWeekView'
 import { BottomSheet } from '../tabs/home/BottomSheet'
-import { muscleShort } from '@tekio/core'
 import { MicroLabel, MICRO_LABEL } from './Badges'
 import { ACT_CHIP } from './Button'
 import { Icon } from './Icon'
+import { ReadFailed } from './ReadFailed'
 import type { PlannedSession } from '../../types'
 import type { SessionPlanPatch } from '../../lib/db/sessionPlans'
 
@@ -23,9 +23,6 @@ export interface WeekAdd {
 
 const KIND_LABEL: Record<WeekKind, string> = { lifts: 'Lifts', cardio: 'Cardio', sport: 'Sport', mobility: 'Mobility' }
 const KIND_ORDER: WeekKind[] = ['lifts', 'cardio', 'sport', 'mobility']
-
-const joinNames = (names: string[]): string =>
-  names.length <= 1 ? names[0] ?? '' : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
 const weekday = (d: string) => fmtDate(d, { weekday: true, relative: false }).split(' ')[0]
 const dayNum = (d: string) => Number(d.slice(8))
@@ -43,14 +40,10 @@ function Chevron({ dir }: { dir: 'left' | 'right' }) {
  * and mobility, whichever tab plans them. A day opens to move its plans to
  * another day or to add one; today's plans are still logged from their card.
  * Over the days still to come, one line says what the week's plan would leave
- * short: the preview Home prints for today's plan (RFC 0098), over the week.
+ * short: the preview Home prints for today's plan (RFC 0098), over the week,
+ * which the API computes (RFC 0118).
  */
 export default function WeekSheet({ adds, onClose }: { adds: WeekAdd[]; onClose: () => void }) {
-  const plans = useAppStore(s => s.plans)
-  const weights = useAppStore(s => s.weights)
-  const exerciseMuscles = useAppStore(s => s.exerciseMuscles)
-  const aliases = useAppStore(s => s.exerciseAliases)
-  const muscleGroups = useAppStore(s => s.muscleGroups)
   const editPlan = useAppStore(s => s.editPlan)
   const editSessionPlan = useAppStore(s => s.editSessionPlan)
   const withToast = useAppStore(s => s.withToast)
@@ -67,13 +60,9 @@ export default function WeekSheet({ adds, onClose }: { adds: WeekAdd[]; onClose:
   const inWeek = items.filter(i => i.date >= days[0] && i.date <= days[6])
   const byAgent = inWeek.filter(i => i.plannedBy === 'agent').length
 
-  const preview = useMemo(() => {
-    const ahead = openLiftsAhead(plans, days, t)
-    return ahead.length ? planPreview({ plans: ahead, weights, exerciseMuscles, aliases, muscleGroups, date: t }) : null
-    // `days` is derived from `start`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plans, weights, exerciseMuscles, aliases, muscleGroups, start, t])
-  const short = preview?.gapsAfter.slice(0, 3).map(g => muscleShort(g.name).toLowerCase()) ?? []
+  // The line is about lifts still to do; with none this week it is not asked for.
+  const liftsAhead = inWeek.some(i => i.kind === 'lifts' && !i.logged && i.date >= t)
+  const { view, failed, retry } = useWeekView(liftsAhead ? start : null, t)
 
   const label = start === thisWeek ? `This week · ${weekRange(start)}`
     : start === addDays(thisWeek, 7) ? `Next week · ${weekRange(start)}`
@@ -100,10 +89,10 @@ export default function WeekSheet({ adds, onClose }: { adds: WeekAdd[]; onClose:
         <button aria-label="Next week" onClick={() => page(7)} className="w-9 h-9 -mr-2 flex items-center justify-center text-ink-2 hover:text-ink cursor-pointer"><Chevron dir="right" /></button>
       </div>
 
-      {preview && (
+      {failed && <ReadFailed what="What the week leaves short" onRetry={retry} className="mb-2" />}
+      {view?.outlook && (
         <p className="text-[11px] leading-[1.4] text-ink-2 mb-2 px-2.5 py-1.5 border border-dashed border-planned bg-planned-tint rounded-[3px] text-pretty">
-          <span className="font-semibold text-ink">If you do the week's plan: </span>
-          {short.length ? <>still short on <span className="font-semibold text-ink">{joinNames(short)}</span>.</> : 'no muscle is left short.'}
+          {view.outlook.map(r => (r.strong ? <span key={r.text} className="font-semibold text-ink">{r.text}</span> : r.text))}
         </p>
       )}
 

@@ -18,7 +18,7 @@ export function useReadRows(): ReadRows {
   const exerciseAdaptations = useAppStore(s => s.exerciseAdaptations)
   const adaptationTargets = useAppStore(s => s.adaptationTargets)
   const readinessMethod = usePrefs(s => s.readinessMethod)
-  const { hrMax } = useHrMax()
+  const hrMax = useHrMax()
   return useMemo(() => ({
     weights, cardio, sports, sleep, donations, readinessInputs, muscleGroups, exerciseMuscles,
     exerciseAdaptations, adaptationTargets, hrMax, readinessMethod,

@@ -6,8 +6,18 @@ import { api, done } from '../api'
 // first sign-in; a setting changed in Profile or Settings is written through
 // the API (RFC 0094 step 4).
 
-const patchProfile = (body: ProfilePatch) =>
-  done(api.PATCH('/api/profile', { body }))
+let writing: Promise<unknown> = Promise.resolve()
+
+/** Settles once every settings change so far has reached the API. A setting
+ *  shows at once and is written behind it, so a view asked for in between
+ *  would still be computed from the old one. */
+export const settingsWritten = (): Promise<unknown> => writing
+
+function patchProfile(patch: ProfilePatch): Promise<void> {
+  const write = done(api.PATCH('/api/profile', { body: patch }))
+  writing = Promise.allSettled([writing, write])
+  return write
+}
 
 export const updateWeekStartDay = (value: WeekStartDay): Promise<void> => patchProfile({ weekStartDay: value })
 

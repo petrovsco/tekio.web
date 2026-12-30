@@ -90,15 +90,6 @@ export function weekRange(start: string): string {
 export const moveTargets = (days: string[], from: string, today: string): string[] =>
   days.filter(d => d >= today && d !== from)
 
-/** The plans counted in the week's preview line: open lifts from today on.
- *  Dated today, because the preview reads one day's open plan. */
-export function openLiftsAhead(plans: PlannedExercise[], days: string[], today: string): PlannedExercise[] {
-  const last = days[days.length - 1]
-  return plans
-    .filter(p => !p.loggedAs && p.date >= today && p.date >= days[0] && p.date <= last)
-    .map(p => ({ ...p, date: today }))
-}
-
 export type DayMark = 'planned' | 'logged' | 'missed' | 'other' | 'none'
 
 /** One day's mark on the strip: this tab's plans first; a day with only

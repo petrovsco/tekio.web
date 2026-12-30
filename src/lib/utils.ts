@@ -1,4 +1,4 @@
-import type { WeightEntry, MobilityEntry, ExerciseMuscleLink } from '../types'
+import type { WeightEntry, ExerciseMuscleLink } from '../types'
 import { today, daysBetween, type WeekStartDay } from '@tekio/core'
 
 /** The distinct values of `xs`, sorted. The picker lists, the type chips and
@@ -195,28 +195,6 @@ export function calcPace(mins: number, distKm: number): string {
   const total = Math.round((mins / distKm) * 60)
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}/km`
 }
-
-export const WEEKLY_STRETCH_TARGET_MIN = 5
-
-/** Sums mobility minutes per muscle group within [weekStartDate, date]. */
-export function weeklyMuscleVolume(
-  mobility: MobilityEntry[],
-  weekStartDate: string,
-  date: string = today(),
-): Record<string, number> {
-  const out: Record<string, number> = {}
-  for (const m of mobility) {
-    if (m.date < weekStartDate || m.date > date) continue
-    for (const e of m.exercises) {
-      for (const g of e.muscleGroups ?? []) {
-        out[g] = (out[g] ?? 0) + e.duration
-      }
-    }
-  }
-  return out
-}
-
-// ── Muscle stimulus accounting ────────────────────────────────────────────────
 
 // ── Weights picker ─────────────────────────────────────────────────────────────
 
