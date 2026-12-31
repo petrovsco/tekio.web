@@ -41,6 +41,17 @@ describe('the address', () => {
     await user.type(screen.getByLabelText('Email'), `${EMAIL}{Enter}`)
     expect(await screen.findByRole('alert')).toHaveTextContent('in 41 seconds')
   })
+
+  it.each([
+    ['the server is off', no('UNAVAILABLE'), 'It is not your connection'],
+    ['the server fails', new Error('/api/auth/v1/codes answered 502'), 'It is not your connection'],
+    ['nothing comes back', new TypeError('Failed to fetch'), 'Check your connection'],
+  ])('says whose fault it is when %s', async (_, err, words) => {
+    sendCode.mockRejectedValueOnce(err)
+    render(<SignIn />)
+    await user.type(screen.getByLabelText('Email'), `${EMAIL}{Enter}`)
+    expect(await screen.findByRole('alert')).toHaveTextContent(words)
+  })
 })
 
 describe('the code', () => {

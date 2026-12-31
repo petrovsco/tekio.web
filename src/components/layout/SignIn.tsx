@@ -49,7 +49,11 @@ function wordsFor(err: unknown): { text: string; ended?: boolean } {
       case 'CODE_ENDED': return { text: 'That code no longer works. Ask for a new one.', ended: true }
     }
   }
-  return { text: 'No answer from the server. Check your connection and try again.' }
+  // A request that nothing came back from ends in a TypeError. Whatever else is
+  // left here is an answer, and then the connection works.
+  return { text: err instanceof TypeError
+    ? 'No answer from the server. Check your connection and try again.'
+    : 'Tekiō\'s server has a problem right now. It is not your connection. Try again later.' }
 }
 
 export function SignIn() {
