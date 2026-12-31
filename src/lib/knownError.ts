@@ -4,3 +4,9 @@
 export class KnownError extends Error {
   name = 'KnownError'
 }
+
+/** Health data the person chose not to have kept (RFC 0120). The question they
+ *  said no to has already told them what was not saved. */
+export class NotAgreed extends KnownError {
+  name = 'NotAgreed'
+}
