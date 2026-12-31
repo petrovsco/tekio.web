@@ -6,6 +6,7 @@ import {
   startRegistration, WebAuthnAbortService, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
 import { api, body, done } from './api'
+import { PasskeyFault } from './refusalWords'
 
 export const passkeysWork = browserSupportsWebAuthn
 
@@ -16,8 +17,9 @@ async function person<T extends object>(asked: Promise<T>) {
   try {
     return { ...await asked, clientExtensionResults: {} }
   } catch (err) {
-    if (err instanceof Error && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return null
-    throw err
+    const name = err instanceof Error ? err.name : ''
+    if (name === 'NotAllowedError' || name === 'AbortError') return null
+    throw new PasskeyFault(name)
   }
 }
 

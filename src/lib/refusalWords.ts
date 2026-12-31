@@ -1,6 +1,9 @@
 import { Refused } from './api'
 import { waitFor } from './utils'
 
+/** The browser's own no to a passkey, by the name it gives it. */
+export class PasskeyFault extends Error {}
+
 /** A no in the app's words. `next` when the code in hand is worth nothing any
  *  more: ask for another one, or for another address. */
 export interface Problem { text: string; next?: 'code' | 'address' }
@@ -25,10 +28,18 @@ export function wordsFor(err: unknown, taken = 'Another account has that address
       case 'UNDO_ENDED': return { text: 'This link no longer works. It was used already, or it is older than 7 days.' }
     }
   }
-  // The browser's own words for a passkey it would not make or use.
-  if (err instanceof Error && err.name === 'InvalidStateError') return { text: 'This device already has a passkey for your account.' }
-  if (err instanceof Error && err.name === 'SecurityError') return { text: 'Passkeys do not work at this address.' }
-  return { text: 'No answer from the server. Check your connection and try again.' }
+  if (err instanceof PasskeyFault) {
+    switch (err.message) {
+      case 'InvalidStateError': return { text: 'This device already has a passkey for your account.' }
+      case 'SecurityError': return { text: 'Passkeys do not work at this address.' }
+      default: return { text: 'Your browser could not do that with a passkey. A code from your email still works.' }
+    }
+  }
+  // A request that nothing came back from ends in a TypeError. Whatever else is
+  // left here is an answer, and then the connection works.
+  return { text: err instanceof TypeError
+    ? 'No answer from the server. Check your connection and try again.'
+    : 'Tekiō\'s server has a problem right now. It is not your connection. Try again later.' }
 }
 
 export const LOOKS_LIKE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

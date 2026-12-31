@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Refused } from '../lib/api'
 import { SignIn } from '../components/layout/SignIn'
+import { PasskeyFault } from '../lib/refusalWords'
 import { waitFor as wait } from '../lib/utils'
 
 // RFC 0119 step 2: the address, then the code. Every address is invented.
@@ -56,6 +57,17 @@ describe('the address', () => {
     render(<SignIn />)
     await user.type(screen.getByLabelText('Email'), `${EMAIL}{Enter}`)
     expect(await screen.findByRole('alert')).toHaveTextContent('in 41 seconds')
+  })
+
+  it.each([
+    ['the server is off', no('UNAVAILABLE'), 'It is not your connection'],
+    ['the server fails', new Error('/api/auth/v1/codes answered 502'), 'It is not your connection'],
+    ['nothing comes back', new TypeError('Failed to fetch'), 'Check your connection'],
+  ])('says whose fault it is when %s', async (_, err, words) => {
+    sendCode.mockRejectedValueOnce(err)
+    render(<SignIn />)
+    await user.type(screen.getByLabelText('Email'), `${EMAIL}{Enter}`)
+    expect(await screen.findByRole('alert')).toHaveTextContent(words)
   })
 })
 
@@ -165,9 +177,12 @@ describe('a passkey', () => {
     passkeys.addPasskey.mockResolvedValueOnce(false)
     await press('Add a passkey')
     expect(sessionChanged).not.toHaveBeenCalled()
-    passkeys.addPasskey.mockRejectedValueOnce(Object.assign(new Error(), { name: 'InvalidStateError' }))
+    passkeys.addPasskey.mockRejectedValueOnce(new PasskeyFault('InvalidStateError'))
     await press('Add a passkey')
     expect(await screen.findByRole('alert')).toHaveTextContent('already has a passkey')
+    passkeys.addPasskey.mockRejectedValueOnce(new PasskeyFault('UnknownError'))
+    await press('Add a passkey')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your browser could not')
     await press('Add a passkey')
     expect(sessionChanged).toHaveBeenCalledOnce()
   })
