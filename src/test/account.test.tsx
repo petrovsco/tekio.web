@@ -111,7 +111,7 @@ describe('deleting the account', () => {
   })
 
   it('that got no answer is not said to be done', async () => {
-    auth.deleteAccount.mockRejectedValueOnce(new Error('network'))
+    auth.deleteAccount.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     render(<DeleteAccount email={OLD} onClose={() => {}} />)
     await press()
     expect(await screen.findByRole('alert')).toHaveTextContent('No answer from the server')

@@ -21,7 +21,11 @@ export function wordsFor(err: unknown, taken = 'Another account has that address
       case 'UNDO_ENDED': return { text: 'This link no longer works. It was used already, or it is older than 7 days.' }
     }
   }
-  return { text: 'No answer from the server. Check your connection and try again.' }
+  // A request that nothing came back from ends in a TypeError. Whatever else is
+  // left here is an answer, and then the connection works.
+  return { text: err instanceof TypeError
+    ? 'No answer from the server. Check your connection and try again.'
+    : 'Tekiō\'s server has a problem right now. It is not your connection. Try again later.' }
 }
 
 export const LOOKS_LIKE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
