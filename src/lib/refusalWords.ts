@@ -18,9 +18,16 @@ export function wordsFor(err: unknown, taken = 'Another account has that address
         ? { text: `That is not the code. ${err.triesLeft} ${err.triesLeft === 1 ? 'try' : 'tries'} left.` }
         : { text: 'That is not the code, and it was the last try. Ask for a new one.', next: 'code' }
       case 'CODE_ENDED': return { text: 'That code no longer works. Ask for a new one.', next: 'code' }
+      case 'PASSKEY_REFUSED': return { text: 'That passkey was not accepted. Use a code from your email instead.' }
+      case 'TOO_MANY_PASSKEYS': return { text: 'An account has ten passkeys at most. Remove one first.' }
+      case 'TOO_MANY_TRIES': return { text: `Too many tries. Use a code from your email, or wait ${waitFor(err.waitSeconds ?? 3600)}.` }
+      case 'NAME_NOT_VALID': return { text: 'A name needs a letter or a number.' }
       case 'UNDO_ENDED': return { text: 'This link no longer works. It was used already, or it is older than 7 days.' }
     }
   }
+  // The browser's own words for a passkey it would not make or use.
+  if (err instanceof Error && err.name === 'InvalidStateError') return { text: 'This device already has a passkey for your account.' }
+  if (err instanceof Error && err.name === 'SecurityError') return { text: 'Passkeys do not work at this address.' }
   return { text: 'No answer from the server. Check your connection and try again.' }
 }
 

@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
-import { ChangeEmail, DeleteAccount } from './account/AccountSheets'
+import { AddPasskey, ChangeEmail, DeleteAccount, RemovePasskey, RenamePasskey } from './account/AccountSheets'
 import { endDevice, endOtherDevices, loadAccount, type Account } from '../../lib/auth'
+import { passkeysWork } from '../../lib/passkeys'
 import { useAppStore } from '../../store/app'
 import { fmtDate } from '../../lib/utils'
 import { Card, SecTitle } from '../ui/Card'
 import { Btn } from '../ui/Button'
 
-// My account (RFC 0119): the address that signs in, every device signed in to
-// it, and the end of it all. A device ended here is refused on its next request.
+// My account (RFC 0119): the address and the passkeys that sign in, every device
+// signed in to it, and the end of it all. A device ended here is refused on its next request.
 
 type Device = Account['devices'][number]
+type Passkey = Account['passkeys'][number]
 
 /** The moment's day where the person is; en-CA writes it as YYYY-MM-DD. */
 const day = (at: string) => fmtDate(new Date(at).toLocaleDateString('en-CA'), { midSentence: true })
@@ -19,7 +21,7 @@ export function AccountTab() {
   const [failed, setFailed] = useState(false)
   /** The device being signed out, 'others' for all of them. */
   const [ending, setEnding] = useState<string | null>(null)
-  const [open, setOpen] = useState<'email' | 'delete' | null>(null)
+  const [open, setOpen] = useState<'email' | 'delete' | 'add' | { remove: Passkey } | { rename: Passkey } | null>(null)
   const setToast = useAppStore(s => s.setToast)
 
   const load = () => loadAccount().then(setAccount, () => setFailed(true))
@@ -51,6 +53,13 @@ export function AccountTab() {
 
   const devices = [...account.devices].sort((a, b) => Number(b.thisOne) - Number(a.thisOne))
   const others = devices.length - 1
+  const { passkeys } = account
+  const sheet = { email: account.email, hasPasskey: passkeys.length > 0, onClose: () => setOpen(null) }
+  const changed = (ok: string) => {
+    setOpen(null)
+    setToast(ok)
+    void load()
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -60,6 +69,23 @@ export function AccountTab() {
         <p className="text-xs text-ink-2 mt-1 mb-2.5 leading-[1.4]">Your sign-in codes go here.</p>
         <Btn small variant="secondary" onClick={() => setOpen('email')}>Change email</Btn>
       </Card>
+
+      <div>
+        <SecTitle>Passkeys</SecTitle>
+        <p className="text-xs text-ink-2 mb-2.5 leading-[1.4]">
+          {passkeys.length > 0
+            ? 'Each of these signs you in without a code.'
+            : 'Sign in with your finger, face or screen lock, without a code.'}
+        </p>
+        <div className="flex flex-col gap-1.5">
+          {passkeys.map(p => (
+            <PasskeyRow key={p.id} passkey={p} onRename={() => setOpen({ rename: p })} onRemove={() => setOpen({ remove: p })} />
+          ))}
+        </div>
+        {passkeysWork()
+          ? <Btn small variant="secondary" onClick={() => setOpen('add')} className={passkeys.length > 0 ? 'mt-2.5' : ''}>Add a passkey</Btn>
+          : <p className="text-[11px] text-ink-3 leading-[1.4]">This browser cannot make one.</p>}
+      </div>
 
       <div>
         <SecTitle>Signed-in devices</SecTitle>
@@ -76,7 +102,8 @@ export function AccountTab() {
         {others > 0 && (
           <>
             <p className="text-xs text-ink-2 my-2.5 leading-[1.4]">
-              Something you do not know? Sign it out. Nobody gets back in without a new code from your email.
+              Something you do not know? Sign it out. Nobody gets back in without a new code from your email
+              {passkeys.length > 0 && ' or a passkey above'}.
             </p>
             {others > 1 && (
               <Btn
@@ -98,17 +125,30 @@ export function AccountTab() {
       </div>
 
       {open === 'email' && (
-        <ChangeEmail
-          email={account.email}
-          onClose={() => setOpen(null)}
-          onChanged={() => {
-            setOpen(null)
-            setToast('Email changed. Your other devices were signed out.')
-            void load()
-          }}
-        />
+        <ChangeEmail {...sheet} onChanged={() => changed('Email changed. Your other devices were signed out.')} />
       )}
-      {open === 'delete' && <DeleteAccount email={account.email} onClose={() => setOpen(null)} />}
+      {open === 'delete' && <DeleteAccount {...sheet} />}
+      {open === 'add' && <AddPasskey {...sheet} onAdded={() => changed('Passkey added.')} />}
+      {open !== null && typeof open === 'object' && ('remove' in open
+        ? <RemovePasskey {...sheet} passkey={open.remove} onRemoved={() => changed('Passkey removed.')} />
+        : <RenamePasskey passkey={open.rename} onClose={sheet.onClose} onRenamed={() => changed('Renamed.')} />)}
+    </div>
+  )
+}
+
+function PasskeyRow({ passkey, onRename, onRemove }: { passkey: Passkey; onRename: () => void; onRemove: () => void }) {
+  return (
+    <div className="bg-white border border-line rounded-[3px] px-2.5 py-2 flex items-center justify-between gap-2.5">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-ink break-words">{passkey.name}</p>
+        <p className="text-[11px] text-ink-2 leading-[1.4]">
+          {`added ${day(passkey.addedAt)} · ${passkey.lastUsedAt ? `last used ${day(passkey.lastUsedAt)}` : 'not used yet'}`}
+        </p>
+      </div>
+      <div className="flex gap-1.5 shrink-0">
+        <Btn small variant="secondary" onClick={onRename} aria-label={`Rename ${passkey.name}`}>Rename</Btn>
+        <Btn small variant="secondary" onClick={onRemove} aria-label={`Remove ${passkey.name}`}>Remove</Btn>
+      </div>
     </div>
   )
 }

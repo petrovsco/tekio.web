@@ -179,9 +179,14 @@ somebody is signed in: it asks for its rows at once, and only the API's `SIGNED_
 the sign-in screen**. No other answer, and no silence, may sign anybody out.
 [src/lib/session.ts](src/lib/session.ts) carries that word through the page, and to the
 browser's other tabs; [src/lib/auth.ts](src/lib/auth.ts) holds the calls, loaded lazily, and
-takes the new key that is due once a day. *My account*
-([AccountTab.tsx](src/components/tabs/AccountTab.tsx)) lists the signed-in devices and ends
-them, changes the email and deletes the account. For those two the API wants a proof from
+takes the new key that is due once a day. A passkey (a finger, a face or a screen lock) is
+the quick way back in: [src/lib/passkeys.ts](src/lib/passkeys.ts), apart from the other
+calls because it brings a library. It is offered once on each device, right after a sign-in
+with a code, and never required; closing the browser's own window is not a fault. Every
+passkey belongs to `tekio.fyi`, so none works on `localhost`. *My account*
+([AccountTab.tsx](src/components/tabs/AccountTab.tsx)) lists the passkeys and the signed-in
+devices and ends them, changes the email and deletes the account. For all but signing a
+device out and renaming a passkey the API wants a proof from
 the last 10 minutes that it is the person, and **only the API counts them**: the change is
 asked for first, and "Is it you?" comes up when the answer is `FRESH_SIGN_IN_NEEDED`
 ([AccountSheets.tsx](src/components/tabs/account/AccountSheets.tsx)). `npm run dev` signs in against staging's API: the proxy in

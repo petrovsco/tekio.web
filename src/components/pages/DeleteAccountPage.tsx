@@ -14,13 +14,13 @@ export function DeleteAccountPage() {
         <ol className={`${TEXT} list-decimal pl-4 flex flex-col gap-1`}>
           <li><a href="/" className="font-semibold text-ink underline">Open Tekiō</a> here or in the app, and sign in with your email.</li>
           <li>Press More, then My account.</li>
-          <li>Press Delete account. If we ask whether it is you, type the code we send to your email.</li>
+          <li>Press Delete account. If we ask whether it is you, use your passkey, or type the code we send to your email.</li>
         </ol>
       </div>
       <div>
         <SecTitle>What is deleted</SecTitle>
         <p className={TEXT}>
-          Your email address, your profile, and everything you logged or synced: training, sleep, body weight, readiness,
+          Your email address, your passkeys, your profile, and everything you logged or synced: training, sleep, body weight, readiness,
           sauna, cold, donations and plans. It happens at once, and cannot be taken back. Export your data in Settings
           first if you want a copy.
         </p>

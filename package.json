@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "version": "2.2.108",
   "type": "module",
-  "tekioApi": "97841afd118c43685b3bd615f39f371651f871e1",
+  "tekioApi": "5d51ecd96fddd47326a6716b0fb2382470da02c5",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -24,6 +24,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@simplewebauthn/browser": "^14.2.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

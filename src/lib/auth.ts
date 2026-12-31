@@ -8,10 +8,10 @@ import { sessionChanged } from './session'
 export const sendCode = async (email: string): Promise<string> =>
   (await body(api.POST('/api/auth/v1/codes', { body: { email } }))).id
 
-/** Signs this device in, and opens the account the first time. */
+/** Signs this device in, and opens the account the first time. The page has to
+ *  start again after it, with `sessionChanged`. */
 export async function answerCode(id: string, code: string): Promise<void> {
   await body(api.POST('/api/auth/v1/codes/{id}', { params: { path: { id } }, body: { code } }))
-  sessionChanged()
 }
 
 /** Ends the session on this device only. */
