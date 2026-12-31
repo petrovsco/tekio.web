@@ -8,6 +8,7 @@ import { isSetPR, uniqSorted, fmtDate } from '../../../lib/utils'
 import {
   useFinishView, useLiftNames, useLiftView, useOneRepMax, useWeightsView,
 } from '../../../hooks/useWeightsView'
+import { useWarmSave } from '../../../hooks/useWarmSave'
 import { Card, SecTitle } from '../../ui/Card'
 import { Inp, SelEl, FIELD_LABEL } from '../../ui/Input'
 import { Btn, RowActions, YesNo, ACT_CHIP } from '../../ui/Button'
@@ -118,6 +119,7 @@ export function WeightsTab() {
   const formLift = useLiftView('form', hasPast ? name : null, today(), lift.entryId)
   const fills = formLift.view?.fills ?? []
   const quoted = fills.find(f => f.from === lift.from) ?? fills[0]
+  useWarmSave(name, lift.entryId)
 
   // The movement question (RFC 0074) is for a name nothing knows. Its answer
   // belongs to the name it was given for, the way the 1RM ask below does: edit
