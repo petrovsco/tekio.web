@@ -19,14 +19,23 @@ function useChange(change: () => Promise<void>) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
+  /** The change, or "Is it you?" in its place. Returns whether it asks. */
+  const attempt = async (): Promise<boolean> => {
+    try {
+      await change()
+      return false
+    } catch (err) {
+      if (!(err instanceof Refused) || err.code !== 'FRESH_SIGN_IN_NEEDED') throw err
+      setProof(await sendConfirmCode())
+      return true
+    }
+  }
+
   const run = async () => {
     setBusy(true)
     setProblem(null)
     try {
-      await change().catch(async err => {
-        if (!(err instanceof Refused) || err.code !== 'FRESH_SIGN_IN_NEEDED') throw err
-        setProof(await sendConfirmCode())
-      })
+      await attempt()
     } catch (err) {
       setProblem(wordsFor(err, 'That is your address already.').text)
     } finally {
@@ -40,7 +49,7 @@ function useChange(change: () => Promise<void>) {
     void run()
   }
 
-  return { run, busy, problem, proof, confirm, resend: async () => setProof(await sendConfirmCode()) }
+  return { run, attempt, busy, problem, proof, confirm, resend: async () => setProof(await sendConfirmCode()) }
 }
 
 function IsItYou({ email, change }: { email: string; change: ReturnType<typeof useChange> }) {
@@ -66,7 +75,8 @@ export function ChangeEmail({ email, onClose, onChanged }: { email: string; onCl
           submit="Change email"
           submitting="Changing…"
           onCode={async code => { await changeEmail(sent, code); onChanged() }}
-          onResend={send}
+          // The 10 minutes may be over by now, and then it starts from the proof.
+          onResend={async () => { if (await change.attempt()) setSent(null) }}
           onOther={() => setSent(null)}
           taken="Another account has that address, or had it in the last 7 days."
         />

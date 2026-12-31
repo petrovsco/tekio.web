@@ -62,6 +62,19 @@ describe('changing the email', () => {
     expect(auth.changeEmail).toHaveBeenCalledExactlyOnceWith('change-1', '22222222')
   })
 
+  it('asks “Is it you?” again when a new code is wanted after the 10 minutes', async () => {
+    await askFor(NEW)
+    await code()
+    auth.sendChangeCode.mockRejectedValueOnce(no('FRESH_SIGN_IN_NEEDED')).mockResolvedValueOnce('change-2')
+    await user.click(screen.getByRole('button', { name: 'Send a new code' }))
+    await screen.findByText('Is it you?')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.type(await code(), '11111111')
+    expect(await screen.findByText(NEW)).toBeInTheDocument()
+    await user.type(await code(), '22222222')
+    expect(auth.changeEmail).toHaveBeenCalledExactlyOnceWith('change-2', '22222222')
+  })
+
   it('that is taken leaves only another address', async () => {
     auth.changeEmail.mockRejectedValueOnce(no('EMAIL_TAKEN'))
     await askFor(NEW)
