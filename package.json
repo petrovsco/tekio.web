@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "version": "2.2.108",
   "type": "module",
-  "tekioApi": "5d51ecd96fddd47326a6716b0fb2382470da02c5",
+  "tekioApi": "83dd7059ba7b83d3b0487deb23a4fc520b4f1ca2",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
