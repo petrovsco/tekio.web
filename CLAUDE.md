@@ -181,7 +181,10 @@ the sign-in screen**. No other answer, and no silence, may sign anybody out.
 browser's other tabs; [src/lib/auth.ts](src/lib/auth.ts) holds the calls, loaded lazily, and
 takes the new key that is due once a day. *My account*
 ([AccountTab.tsx](src/components/tabs/AccountTab.tsx)) lists the signed-in devices and ends
-them. `npm run dev` signs in against staging's API: the proxy in
+them, changes the email and deletes the account. For those two the API wants a proof from
+the last 10 minutes that it is the person, and **only the API counts them**: the change is
+asked for first, and "Is it you?" comes up when the answer is `FRESH_SIGN_IN_NEEDED`
+([AccountSheets.tsx](src/components/tabs/account/AccountSheets.tsx)). `npm run dev` signs in against staging's API: the proxy in
 [vite.config.ts](vite.config.ts) puts staging's address on this page's own requests,
 because the API takes a sign-in from no other.
 
@@ -237,7 +240,7 @@ reads them.
 
 ### Routing and navigation
 
-There is no router. Navigation is purely state-based: `tab` state in `App.tsx` determines which tab component renders. The `AppShell` wraps all tabs with a sticky header, a slide-in `Drawer` (hamburger menu), and a `BottomNav`. React Router was removed in 2.0.58 (roadmap 023 item 0, candidate A8 of 048) because it carried a single catch-all route and no navigation API was ever called — 37 kB on first paint doing nothing. Real web addresses would bring it back; that is about ten lines in `App.tsx`.
+There is no router. Navigation is purely state-based: `tab` state in `App.tsx` determines which tab component renders. The `AppShell` wraps all tabs with a sticky header, a slide-in `Drawer` (hamburger menu), and a `BottomNav`. React Router was removed in 2.0.58 (roadmap 023 item 0, candidate A8 of 048) because it carried a single catch-all route and no navigation API was ever called — 37 kB on first paint doing nothing. Real web addresses would bring it back; that is about ten lines in `App.tsx`. Two addresses are pages of their own, for somebody who may not be signed in, and load nobody's rows: `/undo` ("It was not me", from an email) and `/delete-account` (how to, for Google Play).
 
 ### UI components
 

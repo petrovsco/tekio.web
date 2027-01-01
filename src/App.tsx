@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense } from 'react'
+import { useEffect, useState, lazy, Suspense, type ComponentType } from 'react'
 import { useAppStore } from './store/app'
 import { AppShell } from './components/layout/AppShell'
 import { HomeTab } from './components/tabs/home/HomeTab'
@@ -22,6 +22,13 @@ const ProfileTab = lazy(() => import('./components/tabs/ProfileTab').then(whileR
 const SettingsTab = lazy(() => import('./components/tabs/SettingsTab').then(whileReloading).then(m => ({ default: m.SettingsTab })))
 // Only a signed-out start ever draws it (RFC 0119).
 const SignIn = lazy(() => import('./components/layout/SignIn').then(whileReloading).then(m => ({ default: m.SignIn })))
+
+// Two addresses that somebody opens without the app: from an email, and from
+// Google Play. They ask for nobody's rows (RFC 0119).
+const PAGES: Partial<Record<string, ComponentType>> = {
+  '/undo': lazy(() => import('./components/pages/UndoPage').then(whileReloading).then(m => ({ default: m.UndoPage }))),
+  '/delete-account': lazy(() => import('./components/pages/DeleteAccountPage').then(whileReloading).then(m => ({ default: m.DeleteAccountPage }))),
+}
 
 // Body Weight and Donations folded onto Home 2026-08-31 (doctrine §5,
 // roadmap 014): capture and correction moved into the T2 sheets, the
@@ -53,6 +60,11 @@ function TabContent(
 }
 
 export default function App() {
+  const Page = PAGES[window.location.pathname]
+  return Page ? <Suspense fallback={null}><SplashOut /><Page /></Suspense> : <Tekio />
+}
+
+function Tekio() {
   const [tab, setTab] = useState<Tab>('Home')
   // What a destination change carries with it: one muscle, so a gap tapped on
   // Home opens Adaptations already on that muscle (roadmap 064) instead of on
@@ -92,7 +104,7 @@ export default function App() {
   if (signedOut) {
     return (
       <Suspense fallback={null}>
-        <SignedOutSplash />
+        <SplashOut />
         <SignIn />
       </Suspense>
     )
@@ -123,8 +135,8 @@ export default function App() {
   )
 }
 
-/** The splash stays up until the sign-in screen is there to be drawn. */
-function SignedOutSplash() {
+/** The splash stays up until the screen beside this one is there to be drawn. */
+function SplashOut() {
   useEffect(() => { dismissSplash() }, [])
   return null
 }

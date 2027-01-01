@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
+import { ChangeEmail, DeleteAccount } from './account/AccountSheets'
 import { endDevice, endOtherDevices, loadAccount, type Account } from '../../lib/auth'
 import { useAppStore } from '../../store/app'
 import { fmtDate } from '../../lib/utils'
 import { Card, SecTitle } from '../ui/Card'
 import { Btn } from '../ui/Button'
 
-// My account (RFC 0119): the address that signs in, and every device signed in
-// to it. A device ended here is refused on its next request.
+// My account (RFC 0119): the address that signs in, every device signed in to
+// it, and the end of it all. A device ended here is refused on its next request.
 
 type Device = Account['devices'][number]
 
@@ -18,6 +19,7 @@ export function AccountTab() {
   const [failed, setFailed] = useState(false)
   /** The device being signed out, 'others' for all of them. */
   const [ending, setEnding] = useState<string | null>(null)
+  const [open, setOpen] = useState<'email' | 'delete' | null>(null)
   const setToast = useAppStore(s => s.setToast)
 
   const load = () => loadAccount().then(setAccount, () => setFailed(true))
@@ -55,7 +57,8 @@ export function AccountTab() {
       <Card>
         <SecTitle>Email</SecTitle>
         <p className="text-xs font-semibold text-ink break-words">{account.email}</p>
-        <p className="text-xs text-ink-2 mt-1 leading-[1.4]">Your sign-in codes go here.</p>
+        <p className="text-xs text-ink-2 mt-1 mb-2.5 leading-[1.4]">Your sign-in codes go here.</p>
+        <Btn small variant="secondary" onClick={() => setOpen('email')}>Change email</Btn>
       </Card>
 
       <div>
@@ -87,6 +90,25 @@ export function AccountTab() {
           </>
         )}
       </div>
+
+      <div>
+        <SecTitle>Delete account</SecTitle>
+        <p className="text-xs text-ink-2 mb-2.5 leading-[1.4]">Your account and everything you logged, at once and for good.</p>
+        <Btn small variant="secondary" onClick={() => setOpen('delete')}>Delete account</Btn>
+      </div>
+
+      {open === 'email' && (
+        <ChangeEmail
+          email={account.email}
+          onClose={() => setOpen(null)}
+          onChanged={() => {
+            setOpen(null)
+            setToast('Email changed. Your other devices were signed out.')
+            void load()
+          }}
+        />
+      )}
+      {open === 'delete' && <DeleteAccount email={account.email} onClose={() => setOpen(null)} />}
     </div>
   )
 }
