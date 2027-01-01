@@ -1,9 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { syncWhen, syncStale } from '../lib/syncWhen'
 
 // Local-clock dates, as the phone reads them.
 const at = (d: number, h: number, m: number) => new Date(2026, 9, d, h, m).toISOString()
 const now = new Date(2026, 9, 15, 9, 30)
+
+// The year stands beside a date of another year, and that is asked of the clock.
+beforeEach(() => { vi.useFakeTimers({ now }) })
+afterEach(() => { vi.useRealTimers() })
 
 describe('syncWhen', () => {
   it('says just now inside a minute', () => {
@@ -17,6 +21,11 @@ describe('syncWhen', () => {
   })
   it('prints the day for anything older', () => {
     expect(syncWhen(at(12, 8, 0), now)).toBe('12 Oct')
+  })
+  it('adds the year to a day of another one', () => {
+    const later = new Date(2027, 0, 1, 9, 30)
+    vi.setSystemTime(later)
+    expect(syncWhen(at(12, 8, 0), later)).toBe('12 Oct 2026')
   })
 })
 

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useAppStore } from '../../store/app'
 import { mergeById } from '../../lib/utils'
+import { NotAgreed } from '../../lib/knownError'
 import { saveWeightEntry } from '../../lib/db/weights'
 import { saveBodyweightEntry } from '../../lib/db/bodyweight'
 import { saveCardioEntry } from '../../lib/db/cardio'
@@ -113,8 +114,9 @@ export function ImportPane({ onClose }: ImportPaneProps) {
 
       store.setToast('Data imported!')
       return true
-    } catch {
-      return false
+    } catch (e) {
+      // A no to keeping health data has been said already; the file was fine.
+      return e instanceof NotAgreed
     } finally {
       setLoading(false)
     }

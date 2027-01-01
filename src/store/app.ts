@@ -43,6 +43,7 @@ import { saveSessionPlan, updateSessionPlan, markSessionPlanLogged, deleteSessio
 import { usePrefs } from './prefs'
 import { fetchHomeView, useHomeView } from './homeView'
 import { startOfWeek } from '../lib/utils'
+import { NotAgreed } from '../lib/knownError'
 import { breadcrumb, reportError, type ErrorReport } from '../lib/errorReport'
 import type { LiftSet } from '../types'
 
@@ -334,6 +335,8 @@ export const useAppStore = create<AppStore>((set, get) => trailed({
       get().setToast(ok)
       return true
     } catch (e) {
+      // Said already, by the question that was answered with a no.
+      if (e instanceof NotAgreed) return false
       get().setToast(fail, reportError(e, 'write'))
       return false
     }
