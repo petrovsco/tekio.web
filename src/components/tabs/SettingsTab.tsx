@@ -28,7 +28,9 @@ import { whileReloading } from '../../lib/staleChunk'
 // Settings is how the app behaves; Profile is who is using it. They were one
 // page, "Profile & Settings", until the split.
 
-// RFC 0111 — the Terms load only when opened.
+// RFC 0111 — the Terms load only when opened, and so does the yes to keeping
+// health data (RFC 0120).
+const HealthConsentSheet = lazy(() => import('../layout/HealthConsentSheet').then(whileReloading).then(m => ({ default: m.HealthConsentSheet })))
 const TermsSheet = lazy(() => import('./profile/TermsSheet').then(whileReloading).then(m => ({ default: m.TermsSheet })))
 
 // A section is named by the same stroke icon the nav uses for it (§7) — the
@@ -103,7 +105,7 @@ function SortableRow({ section }: { section: SectionConfig }) {
 export function SettingsTab() {
   const { sections, reorderSections, weekStartDay, setWeekStartDay } = usePrefs()
   const [dataAction, setDataAction] = useState<'import' | 'export' | null>(null)
-  const [termsOpen, setTermsOpen] = useState(false)
+  const [legal, setLegal] = useState<'terms' | 'health' | null>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -182,20 +184,27 @@ export function SettingsTab() {
 
       <div>
         <SecTitle>Legal</SecTitle>
-        <button
-          onClick={() => setTermsOpen(true)}
-          className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-[3px] border border-line bg-white text-xs font-semibold text-ink hover:bg-hairline cursor-pointer transition-colors"
-        >
-          <Icon name="info" size={13} className="text-ink-2" />
-          Terms of Service
-        </button>
+        <div className="flex flex-col gap-1.5">
+          {([
+            { opens: 'terms' as const, icon: 'info' as IconName, label: 'Terms of Service' },
+            { opens: 'health' as const, icon: 'heart' as IconName, label: 'Your health data' },
+          ]).map(row => (
+            <button
+              key={row.opens}
+              onClick={() => setLegal(row.opens)}
+              className="flex items-center gap-2.5 px-2.5 py-2.5 rounded-[3px] border border-line bg-white text-xs font-semibold text-ink hover:bg-hairline cursor-pointer transition-colors"
+            >
+              <Icon name={row.icon} size={13} className="text-ink-2" />
+              {row.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {termsOpen && (
-        <Suspense fallback={null}>
-          <TermsSheet onClose={() => setTermsOpen(false)} />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        {legal === 'terms' && <TermsSheet onClose={() => setLegal(null)} />}
+        {legal === 'health' && <HealthConsentSheet onClose={() => setLegal(null)} />}
+      </Suspense>
       {dataAction === 'import' && <ImportPane onClose={() => setDataAction(null)} />}
       {dataAction === 'export' && <ExportPane onClose={() => setDataAction(null)} />}
 
