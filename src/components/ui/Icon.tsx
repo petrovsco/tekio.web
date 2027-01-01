@@ -8,7 +8,7 @@ import type { SVGProps } from 'react'
 
 export type IconName =
   | 'home' | 'weights' | 'cardio' | 'menu' | 'mobility'
-  | 'adaptations' | 'profile' | 'settings' | 'signOut'
+  | 'adaptations' | 'account' | 'profile' | 'settings' | 'signOut'
   | 'close' | 'trash' | 'edit' | 'chevronDown' | 'chevronUp' | 'plus' | 'check'
   | 'warmup' | 'sport' | 'recovery' | 'drag' | 'export' | 'import'
   | 'info' | 'list' | 'search' | 'heart' | 'pause' | 'arrowRight' | 'spinner' | 'sync'
@@ -27,6 +27,8 @@ const PATHS: Record<IconName, string> = {
   mobility: 'M13.9 5.2a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0M12 7.1v5.4M7.6 10.6 12 9.1l4.4 1.5M12 12.5 8 20M12 12.5l4 4.2-1 3.3',
   // Overlapping rings — the qualities read together, not alone.
   adaptations: 'M9.5 8.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM14.5 6.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z',
+  // A key — how the account is opened, not who it belongs to.
+  account: 'M8 8.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12.5 13H21M17.5 13v3.5M20.5 13v2.5',
   profile: 'M12 3.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.5 20.5c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6',
   // Two sliders, each with its knob — how the app behaves, not who uses it.
   settings: 'M4 7.5h9M17 7.5h3M15 5.5v4M4 16.5h3M11 16.5h9M9 14.5v4',

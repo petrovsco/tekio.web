@@ -6,7 +6,8 @@ import { HomeSkeleton } from './components/tabs/HomeSkeleton'
 import { dismissSplash } from './lib/splash'
 import { setScreen } from './lib/errorReport'
 import { whileReloading } from './lib/staleChunk'
-import { startSession, onSignedOut } from './lib/session'
+import { Refused } from './lib/api'
+import { onOtherTab, onSignedOut } from './lib/session'
 
 // T3 — on demand (design-system tier table, roadmap 018 unit 5). Everything
 // reached by an explicit destination change is a lazy chunk with no prefetch;
@@ -16,9 +17,10 @@ const AdaptationsTab = lazy(() => import('./components/tabs/AdaptationsTab').the
 const WeightsTab = lazy(() => import('./components/tabs/weights/WeightsTab').then(whileReloading).then(m => ({ default: m.WeightsTab })))
 const CardioTab = lazy(() => import('./components/tabs/CardioTab').then(whileReloading).then(m => ({ default: m.CardioTab })))
 const MobilityTab = lazy(() => import('./components/tabs/MobilityTab').then(whileReloading).then(m => ({ default: m.MobilityTab })))
+const AccountTab = lazy(() => import('./components/tabs/AccountTab').then(whileReloading).then(m => ({ default: m.AccountTab })))
 const ProfileTab = lazy(() => import('./components/tabs/ProfileTab').then(whileReloading).then(m => ({ default: m.ProfileTab })))
 const SettingsTab = lazy(() => import('./components/tabs/SettingsTab').then(whileReloading).then(m => ({ default: m.SettingsTab })))
-// Only a signed-out start ever draws it (RFC 0003).
+// Only a signed-out start ever draws it (RFC 0119).
 const SignIn = lazy(() => import('./components/layout/SignIn').then(whileReloading).then(m => ({ default: m.SignIn })))
 
 // Body Weight and Donations folded onto Home 2026-08-31 (doctrine §5,
@@ -27,7 +29,7 @@ const SignIn = lazy(() => import('./components/layout/SignIn').then(whileReloadi
 // (roadmap 035), and Water, folded with them, was deleted 2026-10-04 (RFC 0089)
 // — three sections, one slot of R1 headroom.
 type DrawerTab = 'Weights' | 'Cardio' | 'Mobility'
-type Tab = 'Home' | 'Adaptations' | 'Profile' | 'Settings' | DrawerTab
+type Tab = 'Home' | 'Adaptations' | 'Account' | 'Profile' | 'Settings' | DrawerTab
 
 function TabContent(
   { tab, setTab, focusMuscle }: { tab: Tab; setTab: (t: string, muscle?: string) => void; focusMuscle: string | null },
@@ -38,6 +40,7 @@ function TabContent(
     case 'Weights': return <WeightsTab />
     case 'Cardio': return <CardioTab />
     case 'Mobility': return <MobilityTab />
+    case 'Account': return <AccountTab />
     case 'Profile': return <ProfileTab focus={focusMuscle} />
     case 'Settings': return <SettingsTab />
     // Recovery, Donations and Body Weight have no tab — they are reads and
@@ -58,27 +61,39 @@ export default function App() {
   // so the drawer and the bottom nav always land on the plain tab.
   const [focusMuscle, setFocusMuscle] = useState<string | null>(null)
   const loading = useAppStore(s => s.loading)
+  const started = useAppStore(s => s.started)
   const bootstrap = useAppStore(s => s.bootstrap)
-  // RFC 0003: nothing loads before someone is signed in. Undefined while the
-  // session is being read, which for a returning visitor is one storage read.
-  const [session, setSession] = useState<{ signedIn: boolean; linkError?: string }>()
+  const [signedOut, setSignedOut] = useState(false)
 
   useEffect(() => {
-    startSession().then(s => {
-      setSession(s)
-      if (s.signedIn) bootstrap()
+    // Where the emailed link of Supabase Auth kept its keys, until 2.2.
+    try { localStorage.removeItem('tekio-auth') } catch { /* nothing kept, then */ }
+    // The rows are asked for at once: only the API can tell whether somebody
+    // is signed in here (RFC 0119). A no before they have come is a signed-out
+    // start. A no after that is a session that ended, so the page starts again
+    // clean, and no one's rows stay in memory behind the sign-in screen.
+    const again = () => window.location.reload()
+    const offs = [
+      onSignedOut(() => { if (useAppStore.getState().started) again(); else setSignedOut(true) }),
+      onOtherTab(again),
+    ]
+    bootstrap().catch(e => {
+      // The sign-in's no is on the screen already; anything else is a fault.
+      if (!(e instanceof Refused)) throw e
     })
-    // Signed out here or in another tab: start again from a clean page, so no
-    // one's rows stay in memory behind the sign-in screen.
-    return onSignedOut(() => window.location.reload())
+    return () => offs.forEach(off => off())
   }, [])
-  useEffect(() => { if (!loading) dismissSplash() }, [loading])
+  // Not before the rows: nothing may stand in the first paint's way.
+  useEffect(() => {
+    if (started) void import('./lib/auth').then(whileReloading).then(a => a.keepSession())
+  }, [started])
+  useEffect(() => { if (!loading && !signedOut) dismissSplash() }, [loading, signedOut])
 
-  if (session && !session.signedIn) {
+  if (signedOut) {
     return (
       <Suspense fallback={null}>
         <SignedOutSplash />
-        <SignIn linkError={session.linkError} />
+        <SignIn />
       </Suspense>
     )
   }
@@ -108,8 +123,7 @@ export default function App() {
   )
 }
 
-/** The splash waits for bootstrap; a signed-out start has none, so it goes
- *  the moment the sign-in screen is drawn. */
+/** The splash stays up until the sign-in screen is there to be drawn. */
 function SignedOutSplash() {
   useEffect(() => { dismissSplash() }, [])
   return null

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { usePrefs } from '../../store/prefs'
 import { useAppStore } from '../../store/app'
-import { signedInEmail } from '../../lib/session'
 import { whileReloading } from '../../lib/staleChunk'
 import { Icon, type IconName } from '../ui/Icon'
 import { FIELD_LABEL } from '../ui/Input'
@@ -62,9 +61,8 @@ export function Drawer({ open, onClose, tab, setTab }: DrawerProps) {
 
   const [signingOut, setSigningOut] = useState(false)
   const setToast = useAppStore(s => s.setToast)
-  // RFC 0003. The library is already loaded by the time anyone opens the
-  // menu; the import only hands it over. A failed sign-out leaves the session
-  // as it was, and says so. A good one reloads the app onto the sign-in screen.
+  // A failed sign-out leaves the session as it was, and says so. A good one
+  // starts the app again, on the sign-in screen (RFC 0119).
   const signOut = async () => {
     setSigningOut(true)
     try {
@@ -108,10 +106,10 @@ export function Drawer({ open, onClose, tab, setTab }: DrawerProps) {
           ))}
         </div>
 
-        {/* Who is using the app, and how it behaves — two pages since the
-            split of "Profile & Settings". */}
+        {/* How the account is opened, who is using the app, and how it
+            behaves. */}
         <GroupLabel>Account</GroupLabel>
-        <p className="px-4 pb-1.5 text-[11px] text-ink-2 truncate">{signedInEmail() ?? ''}</p>
+        <NavItem icon="account" label="My account" active={tab === 'Account'} onClick={go('Account')} />
         <NavItem icon="profile" label="Profile" active={tab === 'Profile'} onClick={go('Profile')} />
         <NavItem icon="settings" label="Settings" active={tab === 'Settings'} onClick={go('Settings')} />
         <NavItem icon="signOut" label={signingOut ? 'Signing out…' : 'Sign out'} active={false} onClick={signOut} disabled={signingOut} />

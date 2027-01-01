@@ -1,100 +1,100 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { AUTH_STORAGE_KEY, setAccessToken, accessToken, userId, signedInEmail, startSession } from '../lib/session'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { KnownError } from '../lib/knownError'
 
-// RFC 0003. The app and the database must agree on who is asking, so the id is
-// read from the same token claims `app.current_user_id()` reads.
+// RFC 0119: the API decides who is signed in. The app may only end the session
+// here on SIGNED_OUT, and renews its key without ever signing anybody out.
 
-vi.mock('../lib/auth', () => ({
-  keepFresh: vi.fn(),
-  restore: vi.fn(async () => ({ signedIn: false })),
-}))
+const fetched = vi.fn<(request: Request) => Promise<Response>>()
+vi.stubGlobal('fetch', (request: Request) => fetched(request))
+const lock = vi.fn(async (_name: string, use: () => Promise<unknown>) => use())
+Object.defineProperty(navigator, 'locks', { value: { request: lock }, configurable: true })
 
-// Error report #43: while a stale-chunk reload is under way, Vite resolves a
-// failed import to undefined, and `.restore()` on it threw. `reloading` stands
-// in for that state, which only a real failed chunk load produces.
-const stale = vi.hoisted(() => ({ reloading: false }))
-vi.mock('../lib/staleChunk', () => ({
-  whileReloading: <T,>(mod: T) => (stale.reloading ? new Promise<T>(() => {}) : Promise.resolve(mod)),
-}))
+const { api, body, Refused } = await import('../lib/api')
+const { onSignedOut } = await import('../lib/session')
 
-/** An unsigned token with these claims — the app never verifies the signature;
- *  the database does. */
-function jwt(claims: Record<string, unknown>): string {
-  // UTF-8 first, as a real token is.
-  const b64 = (o: object) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-  return `${b64({ alg: 'HS256' })}.${b64(claims)}.sig`
-}
+const answer = (status: number, json: unknown) =>
+  new Response(JSON.stringify(json), { status, headers: { 'Content-Type': 'application/json' } })
+const asked = () => fetched.mock.calls.map(([r]) => `${r.method} ${new URL(r.url).pathname}`)
 
-const inAnHour = () => Math.floor(Date.now() / 1000) + 3600
-const NEW_LOGIN = '11111111-1111-1111-1111-111111111111'
-const ADOPTED = 'a0000000-0000-0000-0000-000000000001'
+const ended = vi.fn()
+let off = () => {}
+beforeEach(() => { off = onSignedOut(ended) })
+afterEach(() => { off(); fetched.mockReset(); ended.mockReset(); lock.mockClear(); vi.useRealTimers() })
 
-beforeEach(() => {
-  stale.reloading = false
-  setAccessToken(null)
-  localStorage.clear()
-  history.replaceState(null, '', '/')
-})
+describe('what ends the session here', () => {
+  const start = () => body(api.GET('/api/start')).then(() => null, (e: unknown) => e)
 
-describe('userId', () => {
-  it('is the login’s own id for a new account', () => {
-    setAccessToken(jwt({ sub: NEW_LOGIN, exp: inAnHour() }))
-    expect(userId()).toBe(NEW_LOGIN)
+  it('SIGNED_OUT does, and is nothing to report', async () => {
+    fetched.mockResolvedValue(answer(401, { error: 'The sign-in said no.', code: 'SIGNED_OUT' }))
+    const thrown = await start()
+    expect(ended).toHaveBeenCalledOnce()
+    expect(thrown).toBeInstanceOf(Refused)
+    expect(thrown).toBeInstanceOf(KnownError)
   })
 
-  it('is the adopted id when app_metadata carries one', () => {
-    setAccessToken(jwt({ sub: NEW_LOGIN, exp: inAnHour(), app_metadata: { user_id: ADOPTED } }))
-    expect(userId()).toBe(ADOPTED)
+  it.each([
+    ['a sign-in that did not answer', 503, { error: 'Try again.', code: 'UNAVAILABLE' }],
+    ['a request the sign-in would not take', 403, { error: 'No.', code: 'NOT_ALLOWED' }],
+    ['a 401 with no word on the session', 401, { error: 'Not signed in.' }],
+    ['a fault', 500, { error: 'Something went wrong.' }],
+  ])('%s does not', async (_, status, said) => {
+    fetched.mockResolvedValue(answer(status, said))
+    expect(await start()).toBeInstanceOf(Error)
+    expect(ended).not.toHaveBeenCalled()
   })
 
-  it('throws when nobody is signed in', () => {
-    expect(() => userId()).toThrow('Not signed in')
+  it('no connection does not', async () => {
+    fetched.mockRejectedValue(new TypeError('Failed to fetch'))
+    expect(await start()).toBeInstanceOf(TypeError)
+    expect(ended).not.toHaveBeenCalled()
   })
 
-  it('reads a non-ASCII email out of the token', () => {
-    setAccessToken(jwt({ sub: NEW_LOGIN, exp: inAnHour(), email: 'zoë@example.com' }))
-    expect(signedInEmail()).toBe('zoë@example.com')
-  })
-
-  it('refuses a token it cannot read, and sends the anon key instead', () => {
-    setAccessToken('not-a-token')
-    expect(accessToken()).toBeNull()
+  it('sends no key of its own: the browser sends the cookie', async () => {
+    fetched.mockResolvedValue(answer(200, {}))
+    await start()
+    expect(fetched.mock.calls[0][0].headers.has('authorization')).toBe(false)
   })
 })
 
-describe('startSession', () => {
-  it('starts at once from a stored token with time left', async () => {
-    const token = jwt({ sub: NEW_LOGIN, exp: inAnHour() })
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ access_token: token }))
-    expect(await startSession()).toEqual({ signedIn: true })
-    expect(accessToken()).toBe(token)
+describe('the daily renewal of the key', () => {
+  // The time of the last check is the module's own, so each test loads it anew.
+  const fresh = async () => {
+    vi.resetModules()
+    return import('../lib/auth')
+  }
+
+  it('asks for a new key only when one is due', async () => {
+    fetched.mockImplementation(async r => answer(200, r.method === 'GET' ? { userId: 'u', renewalDue: false } : {}))
+    await (await fresh()).checkSession()
+    expect(asked()).toEqual(['GET /api/auth/v1/session'])
+
+    fetched.mockReset()
+    fetched.mockImplementation(async r => answer(200, r.method === 'GET' ? { userId: 'u', renewalDue: true } : {}))
+    await (await fresh()).checkSession()
+    expect(asked()).toEqual(['GET /api/auth/v1/session', 'POST /api/auth/v1/session/renew'])
   })
 
-  it('hands a token about to run out to the login library', async () => {
-    const soon = Math.floor(Date.now() / 1000) + 30
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ access_token: jwt({ sub: NEW_LOGIN, exp: soon }) }))
-    const auth = await import('../lib/auth')
-    expect(await startSession()).toEqual({ signedIn: false })
-    expect(auth.restore).toHaveBeenCalled()
+  it('asks inside the lock, so a second tab finds the work done', async () => {
+    lock.mockImplementationOnce(async () => undefined)
+    await (await fresh()).checkSession()
+    expect(lock).toHaveBeenCalledWith('tekio-session', expect.any(Function))
+    expect(fetched).not.toHaveBeenCalled()
   })
 
-  it('lets the library read a sign-in link even with a stored token', async () => {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ access_token: jwt({ sub: NEW_LOGIN, exp: inAnHour() }) }))
-    history.replaceState(null, '', '/#access_token=x&refresh_token=y&type=magiclink')
-    const auth = await import('../lib/auth')
-    vi.mocked(auth.restore).mockClear()
-    await startSession()
-    expect(auth.restore).toHaveBeenCalledOnce()
+  it('waits five minutes between checks', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    fetched.mockImplementation(async () => answer(200, { userId: 'u', renewalDue: false }))
+    const { checkSession } = await fresh()
+    await checkSession()
+    await checkSession()
+    expect(fetched).toHaveBeenCalledTimes(1)
+    vi.setSystemTime(Date.now() + 5 * 60_000)
+    await checkSession()
+    expect(fetched).toHaveBeenCalledTimes(2)
   })
 
-  it('waits for the reload instead of throwing when the login library failed to load', async () => {
-    stale.reloading = true
-    const auth = await import('../lib/auth')
-    vi.mocked(auth.restore).mockClear()
-    const settled = vi.fn()
-    startSession().then(settled, settled)
-    await new Promise(r => setTimeout(r, 0))
-    expect(settled).not.toHaveBeenCalled()
-    expect(auth.restore).not.toHaveBeenCalled()
+  it('says nothing when it gets no answer', async () => {
+    fetched.mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect((await fresh()).checkSession()).resolves.toBeUndefined()
   })
 })

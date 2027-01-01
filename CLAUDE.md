@@ -80,7 +80,7 @@ with the commit. Patch bumps are not tagged.
 
 [wrangler.jsonc](wrangler.jsonc) describes both. Their addresses are set by hand
 and never stand in that file. Cloudflare builds `develop` itself: the branch, the
-commands and the build's values, the two Supabase ones among them, are at the
+commands and the build's values are at the
 Worker, under Settings > Builds, not in this repository. A green "Workers Builds"
 check on the commit means the push is live there. Other branches get no preview,
 because the repository is public.
@@ -88,7 +88,7 @@ A release uploads a clean `master` by hand, after the API's:
 
 ```bash
 npm ci --ignore-scripts
-VITE_ENV=production VITE_NOINDEX=true npm run build   # the Supabase values come from .env
+VITE_ENV=production VITE_NOINDEX=true npm run build
 npx wrangler deploy --env production --message "$(git rev-parse HEAD)"
 ```
 
@@ -163,11 +163,8 @@ does not serve, so it times a deployed build such as staging.
 
 ## Environment Setup
 
-Copy `.env.example` to `.env` and fill in:
-```
-VITE_SUPABASE_URL=...
-VITE_SUPABASE_ANON_KEY=...
-```
+None is needed: the app holds no key and no address but its own. `.env.example`
+lists the two values that change a local run.
 
 ## Architecture
 
@@ -175,15 +172,18 @@ VITE_SUPABASE_ANON_KEY=...
 
 ### Accounts
 
-Sign-in is an email link through Supabase Auth (`tekio.rfcs/rfcs/0003-lock-the-database.md`).
-[src/lib/session.ts](src/lib/session.ts) holds the token, in the first-paint chunk;
-[src/lib/auth.ts](src/lib/auth.ts) is `@supabase/auth-js`, loaded lazily — a returning
-visitor's stored token starts Home's load before the library arrives. The API files every
-query under the id read from the same token claims as the database's
-`app.current_user_id()`: `app_metadata.user_id` when the login adopted rows written
-before accounts, else the login's own id. Until the lock runs at a release sweep, the
-old open policies still stand beside the owner policies, because the build on `master`
-signs nobody in.
+Sign-in is our own (`tekio.rfcs/rfcs/0119-own-sign-in.md`): an 8-digit code by email,
+answered in [SignIn.tsx](src/components/layout/SignIn.tsx) on the device that asked. The
+session's key is in a cookie that no script can read, so **the app cannot know whether
+somebody is signed in: it asks for its rows at once, and only the API's `SIGNED_OUT` shows
+the sign-in screen**. No other answer, and no silence, may sign anybody out.
+[src/lib/session.ts](src/lib/session.ts) carries that word through the page, and to the
+browser's other tabs; [src/lib/auth.ts](src/lib/auth.ts) holds the calls, loaded lazily, and
+takes the new key that is due once a day. *My account*
+([AccountTab.tsx](src/components/tabs/AccountTab.tsx)) lists the signed-in devices and ends
+them. `npm run dev` signs in against staging's API: the proxy in
+[vite.config.ts](vite.config.ts) puts staging's address on this page's own requests,
+because the API takes a sign-in from no other.
 
 ### State management
 
@@ -222,7 +222,7 @@ it writes to the shared database, as staging does.
 
 ### Data layer (`src/lib/db/`)
 
-One file per domain, and none of them talks to the database: the app reads and writes only through the API. Each file calls `api` from [src/lib/api.ts](src/lib/api.ts), the typed client ([src/api/client.ts](src/api/client.ts)) sending the session's token, which turns a 400's reason back into a `KnownError`. The opening load ([start.ts](src/lib/db/start.ts)) is one `GET /api/start`, every row in one answer, read again after a Garmin sync and after a lift's first log writes its muscle links. Home, Adaptations and the readiness sheet draw the views the API prints, `GET /api/view/home`, `/api/view/adaptations` and `/api/view/readiness` ([views.ts](src/lib/db/views.ts)): Home's is asked for beside the start, the readiness sheet's once Home shows, Adaptations' when its tab opens, and each again whenever a row or setting it reads changes ([src/store/homeView.ts](src/store/homeView.ts), [src/store/adaptationsView.ts](src/store/adaptationsView.ts), [src/store/readinessView.ts](src/store/readinessView.ts)); Home's muscle and quality sheets draw `/api/view/muscle` and `/api/view/quality`, asked for when they open ([src/hooks/useSheetView.ts](src/hooks/useSheetView.ts)); Cardio's history and chart draw `/api/view/cardio` and `/api/view/cardio/progress` ([src/hooks/useCardioView.ts](src/hooks/useCardioView.ts)), Mobility draws `/api/view/mobility`, Profile `/api/view/profile` and the week sheet's line `/api/view/week`; Weights and the muscle sheet's log flow draw `/api/view/weights`, `/lifts` (what a typed name is matched against, [src/lib/liftNames.ts](src/lib/liftNames.ts)), `/lift` and `/muscle/lifts`, and ask `POST /api/view/one-rep-max` and `/finish` about the sets on the form ([src/hooks/useWeightsView.ts](src/hooks/useWeightsView.ts)); all of these keep their last answer in [src/hooks/useKeptView.ts](src/hooks/useKeptView.ts); a view waits for a setting still being written ([src/lib/db/user.ts](src/lib/db/user.ts)), because settings show before they are saved; the day's plan comes with Home's view, asked for again when it changes. What the app still works out itself is what a form shows while it is typed in, such as a set's problem or a pace (`tekio.rfcs/rfcs/done/0118-views-from-the-api.md`).
+One file per domain, and none of them talks to the database: the app reads and writes only through the API. Each file calls `api` from [src/lib/api.ts](src/lib/api.ts), the typed client ([src/api/client.ts](src/api/client.ts)), which turns a 400's reason back into a `KnownError`. The opening load ([start.ts](src/lib/db/start.ts)) is one `GET /api/start`, every row in one answer, read again after a Garmin sync and after a lift's first log writes its muscle links. Home, Adaptations and the readiness sheet draw the views the API prints, `GET /api/view/home`, `/api/view/adaptations` and `/api/view/readiness` ([views.ts](src/lib/db/views.ts)): Home's is asked for beside the start, the readiness sheet's once Home shows, Adaptations' when its tab opens, and each again whenever a row or setting it reads changes ([src/store/homeView.ts](src/store/homeView.ts), [src/store/adaptationsView.ts](src/store/adaptationsView.ts), [src/store/readinessView.ts](src/store/readinessView.ts)); Home's muscle and quality sheets draw `/api/view/muscle` and `/api/view/quality`, asked for when they open ([src/hooks/useSheetView.ts](src/hooks/useSheetView.ts)); Cardio's history and chart draw `/api/view/cardio` and `/api/view/cardio/progress` ([src/hooks/useCardioView.ts](src/hooks/useCardioView.ts)), Mobility draws `/api/view/mobility`, Profile `/api/view/profile` and the week sheet's line `/api/view/week`; Weights and the muscle sheet's log flow draw `/api/view/weights`, `/lifts` (what a typed name is matched against, [src/lib/liftNames.ts](src/lib/liftNames.ts)), `/lift` and `/muscle/lifts`, and ask `POST /api/view/one-rep-max` and `/finish` about the sets on the form ([src/hooks/useWeightsView.ts](src/hooks/useWeightsView.ts)); all of these keep their last answer in [src/hooks/useKeptView.ts](src/hooks/useKeptView.ts); a view waits for a setting still being written ([src/lib/db/user.ts](src/lib/db/user.ts)), because settings show before they are saved; the day's plan comes with Home's view, asked for again when it changes. What the app still works out itself is what a form shows while it is typed in, such as a set's problem or a pace (`tekio.rfcs/rfcs/done/0118-views-from-the-api.md`).
 
 **A save of health data may be refused until the person says yes** (`tekio.rfcs/rfcs/0120-privacy-policy.md`): the API answers 403 `CONSENT_NEEDED`, and [src/lib/healthConsent.ts](src/lib/healthConsent.ts) asks once, over whatever is open, then sends the same call again. No form knows about it; a "Not now" reaches it as `NotAgreed`, already said, so it only keeps what was typed. The words are the API's.
 

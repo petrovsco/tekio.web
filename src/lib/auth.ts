@@ -1,67 +1,52 @@
-// The login library (RFC 0003), in its own chunk: `session.ts` imports it
-// lazily, so the code that sends sign-in links and refreshes tokens never
-// weighs on the first paint of a returning visitor.
-import { AuthClient, type Session } from '@supabase/auth-js'
-import { baseUrl, supabaseAnonKey } from './supabase'
-import { AUTH_STORAGE_KEY, notifySignedOut, setAccessToken } from './session'
+// The calls of our own sign-in (RFC 0119), in their own chunk: none of them is
+// needed for the first paint of a returning visitor.
+import { api, body, done } from './api'
+import { sessionChanged } from './session'
 
-const client = new AuthClient({
-  url: new URL('auth/v1', baseUrl).href,
-  headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` },
-  storageKey: AUTH_STORAGE_KEY,
-  autoRefreshToken: true,
-  persistSession: true,
-  detectSessionInUrl: true,
-  // Implicit, not PKCE: a link asked for on a laptop can be opened on a phone.
-  // PKCE needs the verifier the asking browser stored.
-  flowType: 'implicit',
-})
+/** Emails an 8-digit code, and returns what it is answered with. The answer is
+ *  the same whether or not the address has an account. */
+export const sendCode = async (email: string): Promise<string> =>
+  (await body(api.POST('/api/auth/v1/codes', { body: { email } }))).id
 
-let watching = false
-
-/** Follows the session from now on: a refreshed token replaces the old one,
- *  and an ended session sends the app back to the sign-in screen. */
-export function keepFresh() {
-  if (watching) return
-  watching = true
-  client.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT') notifySignedOut()
-    else if (session) setAccessToken(session.access_token)
-  })
-}
-
-/** The start with no usable stored token: reads a sign-in link out of the
- *  address if there is one, or refreshes a token that ran out while the app
- *  was closed. */
-export async function restore(): Promise<{ signedIn: boolean; linkError?: string }> {
-  const params = new URLSearchParams(location.hash.slice(1) || location.search.slice(1))
-  const linkError = params.get('error_description') ?? undefined
-  const { data } = await client.getSession()
-  // The link's tokens, or its error, have been read; neither belongs in the
-  // address bar, or in a bookmark made from it.
-  if (params.has('access_token') || linkError) {
-    history.replaceState(null, '', location.pathname)
-  }
-  const session: Session | null = data.session
-  if (!session) return { signedIn: false, linkError }
-  setAccessToken(session.access_token)
-  keepFresh()
-  return { signedIn: true }
-}
-
-/** Emails a sign-in link that comes back to this address. The account is made
- *  the first time an address asks. */
-export async function sendSignInLink(email: string): Promise<void> {
-  const { error } = await client.signInWithOtp({
-    email,
-    options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true },
-  })
-  if (error) throw error
+/** Signs this device in, and opens the account the first time. */
+export async function answerCode(id: string, code: string): Promise<void> {
+  await body(api.POST('/api/auth/v1/codes/{id}', { params: { path: { id } }, body: { code } }))
+  sessionChanged()
 }
 
 /** Ends the session on this device only. */
 export async function signOut(): Promise<void> {
-  const { error } = await client.signOut({ scope: 'local' })
-  if (error) throw error
-  notifySignedOut()
+  await done(api.DELETE('/api/auth/v1/session'))
+  sessionChanged()
+}
+
+/** The account's address and the devices signed in to it. */
+export const loadAccount = () => body(api.GET('/api/auth/v1/account'))
+export type Account = Awaited<ReturnType<typeof loadAccount>>
+
+export const endDevice = (id: string) => done(api.DELETE('/api/auth/v1/account/sessions/{id}', { params: { path: { id } } }))
+export const endOtherDevices = () => done(api.DELETE('/api/auth/v1/account/sessions'))
+
+const CHECK_EVERY_MS = 5 * 60_000
+let checkedAt = 0
+
+/** Asks whether the session still stands, and takes a new key when one is due,
+ *  which is once a day. One tab at a time, and the question is asked inside the
+ *  lock, so a tab that waited finds the work done. A check that gets no answer
+ *  changes nothing: the key in use goes on working. */
+export async function checkSession(): Promise<void> {
+  if (Date.now() - checkedAt < CHECK_EVERY_MS) return
+  checkedAt = Date.now()
+  await navigator.locks.request('tekio-session', async () => {
+    const { renewalDue } = await body(api.GET('/api/auth/v1/session'))
+    if (renewalDue) await body(api.POST('/api/auth/v1/session/renew'))
+  }).catch(() => {})
+}
+
+/** Checks now, and each time the app is looked at again. */
+export function keepSession() {
+  void checkSession()
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void checkSession()
+  })
 }

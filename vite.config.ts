@@ -9,6 +9,12 @@ import pkg from './package.json'
 const apiOrigin = (mode: string) =>
   loadEnv(mode, process.cwd(), 'VITE_').VITE_API_ORIGIN || 'https://stg-api.tekio.fyi'
 
+// The API takes a sign-in only from the app's own https address (RFC 0119), so
+// a request this page made to itself goes on under staging's. Another site's
+// keeps its own address, and is refused as it would be there. An API run on
+// this computer names the same address in SIGNIN_ORIGINS.
+const APP = 'https://stg-app.tekio.fyi'
+
 export default defineConfig(({ mode }) => ({
   // roadmap 049 — the running app says which version it is, so a release can be
   // verified by opening it. Baked in at build time; no network call.
@@ -16,7 +22,15 @@ export default defineConfig(({ mode }) => ({
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   server: {
-    proxy: { '/api': { target: apiOrigin(mode), changeOrigin: true } },
+    proxy: {
+      '/api': {
+        target: apiOrigin(mode),
+        changeOrigin: true,
+        configure: proxy => proxy.on('proxyReq', (out, req) => {
+          if (req.headers.origin === `http://${req.headers.host}`) out.setHeader('origin', APP)
+        }),
+      },
+    },
   },
   plugins: [
     react(),

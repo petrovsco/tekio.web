@@ -9,8 +9,8 @@ import { today } from '../../lib/day'
 import { ReadinessMethodCard } from './profile/ReadinessMethodCard'
 
 // Profile is who is using the app: the body the reads are computed for, and
-// the devices that measure it. How the app behaves is Settings; the account
-// (the address and Sign out) sits at the foot of the menu.
+// the devices that measure it. How the app behaves is Settings; the address and
+// the signed-in devices are My account.
 
 export function ProfileTab({ focus = null }: { focus?: string | null }) {
   // The profile HRmax (roadmap 060): the number the user set — typed here, or
