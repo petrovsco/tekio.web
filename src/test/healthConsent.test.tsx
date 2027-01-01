@@ -5,8 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 // up, and goes out again as it was after it. The API is a fake; every word and
 // reading is invented.
 
-vi.mock('../lib/session', () => ({ accessToken: () => 'token', signedOut: () => {}, onSignedOut: () => () => {}, startSession: async () => ({ signedIn: true }) }))
-
 const WORDS = {
   version: 'words-1', title: 'Your health data', lines: ['Kept only if you agree.'], box: 'I agree.',
   withdraw: { title: 'Delete your health data?', lines: ['It goes at once.'] },
@@ -20,7 +18,9 @@ vi.stubGlobal('fetch', async (input: Request) => {
   const method = input.method
   const body = method === 'GET' ? '' : await input.text()
   calls.push({ method, path, body })
-  expect(input.headers.get('authorization')).toBe('Bearer token')
+  // The session's cookie, which the browser adds by itself, and no token (RFC 0119).
+  expect(input.credentials).toBe('same-origin')
+  expect(input.headers.get('authorization')).toBeNull()
   if (path === '/api/consent/health') {
     if (method === 'DELETE') { given = null; return new Response(null, { status: 204 }) }
     if (method === 'PUT') given = { at: '2026-12-31T09:00:00Z' }
