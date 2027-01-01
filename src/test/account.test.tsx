@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Refused } from '../lib/api'
-import { ChangeEmail, DeleteAccount } from '../components/tabs/account/AccountSheets'
+import { AddPasskey, ChangeEmail, DeleteAccount, RemovePasskey, RenamePasskey } from '../components/tabs/account/AccountSheets'
 import { UndoPage } from '../components/pages/UndoPage'
 
-// RFC 0119 step 3: what changes the account. Every address is invented.
+// RFC 0119 steps 3 and 4: what changes the account. Every address is invented.
 
 const auth = vi.hoisted(() => ({
   sendConfirmCode: vi.fn(async () => 'proof-1'),
@@ -16,6 +16,14 @@ const auth = vi.hoisted(() => ({
   undo: vi.fn(async (_key: string) => 'old@example.test'),
 }))
 vi.mock('../lib/auth', () => auth)
+const passkeys = vi.hoisted(() => ({
+  passkeysWork: vi.fn(() => true),
+  confirmWithPasskey: vi.fn(async () => true),
+  addPasskey: vi.fn(async () => true),
+  removePasskey: vi.fn(async (_id: string) => {}),
+  renamePasskey: vi.fn(async (_id: string, _name: string) => {}),
+}))
+vi.mock('../lib/passkeys', () => passkeys)
 
 const no = (code: string, more = {}) => new Refused({ code, ...more })
 const OLD = 'old@example.test'
@@ -28,13 +36,13 @@ const code = () => screen.findByLabelText('Code')
 vi.stubGlobal('matchMedia', () => ({ matches: false }))
 Element.prototype.scrollIntoView = () => {}
 
-beforeEach(() => { Object.values(auth).forEach(f => f.mockClear()) })
+beforeEach(() => { [...Object.values(auth), ...Object.values(passkeys)].forEach(f => f.mockClear()) })
 afterEach(cleanup)
 
 describe('changing the email', () => {
   const changed = vi.fn()
-  const askFor = async (address: string) => {
-    render(<ChangeEmail email={OLD} onClose={() => {}} onChanged={changed} />)
+  const askFor = async (address: string, hasPasskey = false) => {
+    render(<ChangeEmail email={OLD} hasPasskey={hasPasskey} onClose={() => {}} onChanged={changed} />)
     await user.type(screen.getByLabelText('New email'), `${address}{Enter}`)
   }
   beforeEach(() => changed.mockClear())
@@ -93,12 +101,92 @@ describe('changing the email', () => {
   })
 })
 
+describe('“Is it you?” for somebody with a passkey', () => {
+  const press = (name: string) => user.click(screen.getByRole('button', { name }))
+  const toTheQuestion = async (hasPasskey = true) => {
+    auth.deleteAccount.mockRejectedValueOnce(no('FRESH_SIGN_IN_NEEDED'))
+    render(<DeleteAccount email={OLD} hasPasskey={hasPasskey} onClose={() => {}} />)
+    await press('Delete my account')
+    await screen.findByText('Is it you?')
+  }
+
+  it('sends no email, and goes on after the passkey', async () => {
+    await toTheQuestion()
+    expect(auth.sendConfirmCode).not.toHaveBeenCalled()
+    passkeys.confirmWithPasskey.mockResolvedValueOnce(false)
+    await press('Use a passkey')
+    expect(auth.deleteAccount).toHaveBeenCalledOnce()
+    await press('Use a passkey')
+    expect(await screen.findByText(/are deleted/)).toBeInTheDocument()
+    expect(auth.deleteAccount).toHaveBeenCalledTimes(2)
+    expect(auth.sendConfirmCode).not.toHaveBeenCalled()
+  })
+
+  it('leaves the code to somebody whose passkey is elsewhere', async () => {
+    await toTheQuestion()
+    passkeys.confirmWithPasskey.mockRejectedValueOnce(no('PASSKEY_REFUSED'))
+    await press('Use a passkey')
+    expect(await screen.findByRole('alert')).toHaveTextContent('not accepted')
+    await press('Email me a code')
+    await user.type(await code(), '11111111')
+    expect(auth.confirmItIsMe).toHaveBeenCalledExactlyOnceWith('proof-1', '11111111')
+    expect(await screen.findByText(/are deleted/)).toBeInTheDocument()
+  })
+
+  it('goes straight to the code where the browser knows no passkeys', async () => {
+    passkeys.passkeysWork.mockReturnValueOnce(false)
+    await toTheQuestion()
+    expect(auth.sendConfirmCode).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Use a passkey' })).toBeNull()
+  })
+})
+
+describe('the passkeys of the account', () => {
+  const press = (name: string) => user.click(screen.getByRole('button', { name }))
+  const KEY = { id: 'p1', name: 'Chrome, Windows' }
+  const ok = vi.fn()
+  beforeEach(() => ok.mockClear())
+
+  it('one is added, after “Is it you?” when it is asked, and not when the window is closed', async () => {
+    passkeys.addPasskey.mockResolvedValueOnce(false)
+    render(<AddPasskey email={OLD} hasPasskey={false} onClose={() => {}} onAdded={ok} />)
+    await press('Add a passkey')
+    expect(ok).not.toHaveBeenCalled()
+    passkeys.addPasskey.mockRejectedValueOnce(no('FRESH_SIGN_IN_NEEDED'))
+    await press('Add a passkey')
+    await user.type(await code(), '11111111')
+    await vi.waitFor(() => expect(ok).toHaveBeenCalledOnce())
+    expect(passkeys.addPasskey).toHaveBeenCalledTimes(3)
+  })
+
+  it('one is removed only after the button', async () => {
+    render(<RemovePasskey email={OLD} passkey={KEY} onClose={() => {}} onRemoved={ok} />)
+    expect(passkeys.removePasskey).not.toHaveBeenCalled()
+    await press('Remove it')
+    expect(passkeys.removePasskey).toHaveBeenCalledExactlyOnceWith('p1')
+    expect(ok).toHaveBeenCalledOnce()
+  })
+
+  it('one is renamed, or says why not', async () => {
+    render(<RenamePasskey passkey={KEY} onClose={() => {}} onRenamed={ok} />)
+    const field = screen.getByLabelText('Name')
+    passkeys.renamePasskey.mockRejectedValueOnce(no('NAME_NOT_VALID'))
+    await user.clear(field)
+    await user.type(field, '…{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('a letter or a number')
+    await user.clear(field)
+    await user.type(field, 'My phone{Enter}')
+    expect(passkeys.renamePasskey).toHaveBeenLastCalledWith('p1', 'My phone')
+    expect(ok).toHaveBeenCalledOnce()
+  })
+})
+
 describe('deleting the account', () => {
   const press = () => user.click(screen.getByRole('button', { name: 'Delete my account' }))
 
   it('waits for the button, and for “Is it you?” when it is asked', async () => {
     auth.deleteAccount.mockRejectedValueOnce(no('FRESH_SIGN_IN_NEEDED'))
-    render(<DeleteAccount email={OLD} onClose={() => {}} />)
+    render(<DeleteAccount email={OLD} hasPasskey={false} onClose={() => {}} />)
     expect(auth.deleteAccount).not.toHaveBeenCalled()
     await press()
     auth.confirmItIsMe.mockRejectedValueOnce(no('WRONG_CODE', { triesLeft: 4 }))
@@ -112,7 +200,7 @@ describe('deleting the account', () => {
 
   it('that got no answer is not said to be done', async () => {
     auth.deleteAccount.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    render(<DeleteAccount email={OLD} onClose={() => {}} />)
+    render(<DeleteAccount email={OLD} hasPasskey={false} onClose={() => {}} />)
     await press()
     expect(await screen.findByRole('alert')).toHaveTextContent('No answer from the server')
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled()
