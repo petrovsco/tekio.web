@@ -2,7 +2,7 @@
   "name": "tekio-web",
   "private": true,
   "license": "Apache-2.0",
-  "version": "2.2.110",
+  "version": "2.2.111",
   "type": "module",
   "tekioApi": "83dd7059ba7b83d3b0487deb23a4fc520b4f1ca2",
   "scripts": {
