@@ -1,7 +1,7 @@
 // The person's own calendar day, read on the device: a server cannot know it,
 // so every view is asked for with it.
 
-const localDay = (d: Date): string =>
+export const localDay = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Today's date (YYYY-MM-DD) on the device's own clock. Not `toISOString()`,

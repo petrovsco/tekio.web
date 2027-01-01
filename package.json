@@ -2,9 +2,9 @@
   "name": "tekio-web",
   "private": true,
   "license": "Apache-2.0",
-  "version": "2.2.108",
+  "version": "2.2.110",
   "type": "module",
-  "tekioApi": "97841afd118c43685b3bd615f39f371651f871e1",
+  "tekioApi": "83dd7059ba7b83d3b0487deb23a4fc520b4f1ca2",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

@@ -4,6 +4,7 @@ import { updateSectionField, saveSectionConfig } from '../lib/db/sectionConfig'
 import {
   updateWeekStartDay, updateHrMax, updateBirthDate, updateReadinessMethod,
 } from '../lib/db/user'
+import { NotAgreed } from '../lib/knownError'
 import type { WeekStartDay, HrMaxSource, ReadinessMethod } from '../types'
 
 interface PrefsStore {
@@ -59,8 +60,15 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
   },
 
   setHrMaxStored: async (value, source) => {
+    const { hrMaxStored, hrMaxSource } = get()
     set({ hrMaxStored: value, hrMaxSource: value == null ? null : source })
-    await updateHrMax(value, source)
+    try {
+      await updateHrMax(value, source)
+    } catch (e) {
+      // Not agreed to be kept (RFC 0120): the number it had stays.
+      if (e instanceof NotAgreed) set({ hrMaxStored, hrMaxSource })
+      throw e
+    }
   },
 
   setBirthDate: async (value) => {

@@ -28,6 +28,7 @@ export type SleepQuality = NonNullable<SleepEntry['quality']>
 export type ReadinessInput = Schemas['ReadinessInput']
 export type CheckInAnswers = Schemas['CheckInAnswers']
 export type DonationEntry = Schemas['DonationEntry']
+export type HealthConsent = Schemas['HealthConsent']
 export type BodyweightEntry = Schemas['BodyweightEntry']
 
 /** A single sauna bout; the table a row came from is what tells the two apart,
